@@ -3,12 +3,12 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
-from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN
+from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT
 from Messages import prune, read_messages, retention_days
 sys.path.insert(0, str(BIN))
 import Invoices
 
-PORT = 8080
+PORT = WEB_PORT
 ROUTES = {"Ui": WEB_UI_UI, "Bin": WEB_UI_BIN, "Language": LANGUAGE}
 MAX_BODY = 64 * 1024
 MAX_LINKS = 200
@@ -336,4 +336,4 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 socketserver.TCPServer.allow_reuse_address = True
-socketserver.TCPServer(("0.0.0.0", PORT), H).serve_forever()
+socketserver.TCPServer((WEB_HOST, PORT), H).serve_forever()

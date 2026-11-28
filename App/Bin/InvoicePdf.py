@@ -9,9 +9,14 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from Paths import FONTS
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+if not os.path.isfile(FONT):
+    FONT = str(FONTS / "DejaVuSans.ttf")
+if not os.path.isfile(FONT_BOLD):
+    FONT_BOLD = str(FONTS / "DejaVuSans-Bold.ttf")
 SELLER = "DriveLab Europe"
 CENT = Decimal("0.01")
 
