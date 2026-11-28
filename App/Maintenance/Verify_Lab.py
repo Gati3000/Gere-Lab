@@ -259,6 +259,12 @@ def check_wsl():
         return
     state = "running" if Path("/run/systemd/system").is_dir() else "not running"
     add("INFO", f"WSL: systemd {state} (Gere-Lab does not need it)")
+    if shutil.which("powershell.exe"):
+        task = "if (Get-ScheduledTask -TaskName 'GereLab' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
+        if quiet(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", task], 30):
+            add("OK", "Autostart with Windows is on")
+        else:
+            add("WARN", "Autostart with Windows is off", "Lab autostart on")
     if shutil.which("wslinfo"):
         try:
             mode = subprocess.run(["wslinfo", "--networking-mode"], capture_output=True, text=True, timeout=10).stdout.strip()

@@ -287,6 +287,7 @@ remove_lab_files() {
     if [[ -L "$HOME/.local/bin/Lab" && "$(readlink -f "$HOME/.local/bin/Lab")" == "$SCRIPT_PATH" ]]; then
         rm -f "$HOME/.local/bin/Lab"
     fi
+    is_wsl && autostart_off >/dev/null 2>&1
     rm -rf "$CONFIG_DIR" "$RUN_DIR"
     if [[ -f "$BASHRC" ]]; then
         sed -i '/^# >>> Gere-Lab prompt >>>$/,/^# <<< Gere-Lab prompt <<<$/d' "$BASHRC"
@@ -381,6 +382,62 @@ lab_verify() {
     "$(venv_python)" "$VERIFY_PY" "$@"
 }
 
+is_wsl() {
+    grep -qi microsoft /proc/version 2>/dev/null
+}
+
+ps_run() {
+    local Encoded
+    Encoded="$(printf '%s' "$1" | iconv -f UTF-8 -t UTF-16LE | base64 -w0)"
+    powershell.exe -NoProfile -NonInteractive -EncodedCommand "$Encoded" 2>&1 | tr -d '\r'
+    return "${PIPESTATUS[0]}"
+}
+
+autostart_check() {
+    is_wsl || { echo "Autostart działa tylko w WSL." >&2; return 1; }
+    command -v powershell.exe >/dev/null 2>&1 || { echo "Brak powershell.exe w WSL." >&2; return 1; }
+}
+
+autostart_on() {
+    autostart_check || return 1
+    local Distro="${WSL_DISTRO_NAME:-Ubuntu}" Script
+    Script="$(cat <<PS
+\$Argument = '--headless wsl.exe -d $Distro -u $(id -un) -e bash -lc "$SCRIPT_PATH restart; exec sleep infinity"'
+\$Action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument \$Argument
+\$Trigger = New-ScheduledTaskTrigger -AtLogOn -User \$env:USERNAME
+\$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName 'GereLab' -Action \$Action -Trigger \$Trigger -Settings \$Settings -Force | Out-Null
+PS
+)"
+    ps_run "$Script" || { echo "Nie udało się utworzyć zadania w Harmonogramie Windows." >&2; return 1; }
+    echo "Autostart włączony: Gere-Lab startuje po zalogowaniu do Windowsa."
+}
+
+autostart_off() {
+    autostart_check || return 1
+    ps_run "Unregister-ScheduledTask -TaskName 'GereLab' -Confirm:\$false -ErrorAction SilentlyContinue" || true
+    echo "Autostart wyłączony."
+}
+
+autostart_state() {
+    autostart_check || return 1
+    if ps_run "if (Get-ScheduledTask -TaskName 'GereLab' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >/dev/null; then
+        echo "Autostart: włączony."
+    else
+        echo "Autostart: wyłączony."
+        return 1
+    fi
+}
+
+lab_autostart() {
+    case "${1:-status}" in
+        on)     autostart_on ;;
+        off)    autostart_off ;;
+        status) autostart_state ;;
+        *)      echo "Użycie: Lab autostart on|off|status" >&2; return 1 ;;
+    esac
+}
+
 lab_help() {
     cat << HELP
 Użycie: Lab <komenda>
@@ -396,6 +453,7 @@ Użycie: Lab <komenda>
   remove, -rm     usuń Gere-Lab (root: hasło, bez roota: potwierdzenie słowem)
   setup           konfiguracja startowa (powitanie, pakiety, Gere-Drive, prompt)
   drive           zaktualizuj Gere-Drive (jeśli pobrane)
+  autostart       on|off|status: start z Windowsem (tylko WSL)
   help,  -h       ta pomoc
 HELP
 }
@@ -416,6 +474,7 @@ main() {
         verify)    lab_verify "${@:2}" ;;
         remove|-rm) lab_remove ;;
         drive)     drive_sync ;;
+        autostart) lab_autostart "${2:-status}" ;;
         help|-h|"") lab_help ;;
         *) echo "Nieznana komenda: $1" >&2; lab_help; return 1 ;;
     esac
