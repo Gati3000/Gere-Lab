@@ -1,0 +1,293 @@
+import ctypes
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from Manifest import PACKAGES, PIP_PACKAGES
+from Paths import (ROOT, APP, MAIN, MANIFEST, UPDATE, MAINTENANCE, WHATSAPP_BUSINESS, INQUIRIES, INVOICER,
+                   WEB_UI_UI, USER, LOGS, VENV, FONTS, DRIVE, WEB_CONFIG, WEB_PORT, WEB_HOST,
+                   is_root, has_sudo, is_wsl, is_lxc, is_docker, distro, python_version)
+
+COLORS = {"OK": "\033[32m", "WARN": "\033[33m", "FAIL": "\033[31m", "INFO": "\033[36m"}
+RESET = "\033[0m"
+LOG_KEEP = 20
+RESULTS = []
+LINES = []
+QUICK = "--quick" in sys.argv[1:]
+FULL_CHECKS = []
+
+
+def add(level, text, fix=None):
+    RESULTS.append(level)
+    tag = f"[{level}]"
+    LINES.append(f"{tag:<7}{text}")
+    shown = COLORS[level] + tag + RESET if sys.stdout.isatty() else tag
+    print(shown + " " * (7 - len(tag)) + text, flush=True)
+    if fix:
+        LINES.append("       fix: " + fix)
+        print("       fix: " + fix, flush=True)
+
+
+def quiet(cmd, timeout=30):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def git(*args):
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=20)
+    return r.stdout.strip()
+
+
+def read_yaml(path):
+    import yaml
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def http_status(url):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (OSError, ValueError):
+        return None
+
+
+def check_environment():
+    name, version = distro()
+    kind = [k for k, f in (("WSL", is_wsl), ("LXC", is_lxc), ("Docker", is_docker)) if f()]
+    add("INFO", f"System: {name} {version} ({', '.join(kind) or 'native'})")
+    if is_root():
+        add("INFO", "User: root")
+    else:
+        add("INFO", "User: regular, sudo " + ("found" if has_sudo() else "not found"))
+    v = python_version()
+    text = "Python " + ".".join(str(n) for n in v)
+    if v < (3, 7):
+        add("FAIL", text + " is too old (3.7 is the minimum)", "install a newer python3")
+    elif v < (3, 10):
+        add("WARN", text + " (3.10 or newer is recommended)")
+    else:
+        add("OK", text)
+    if is_wsl() and str(ROOT).startswith("/mnt/"):
+        add("WARN", "Repo is on a Windows drive, chmod and symlinks are limited", "move the repo to the Linux filesystem, e.g. ~/Gere-Lab")
+
+
+def check_packages():
+    if not shutil.which("dpkg"):
+        add("INFO", "dpkg not found, apt packages not checked")
+        return
+    missing = [p for p in PACKAGES if not quiet(["dpkg", "-s", p])]
+    if missing:
+        add("FAIL", "Missing apt packages: " + ", ".join(missing), "apt-get install -y " + " ".join(missing))
+    else:
+        add("OK", "apt packages: " + ", ".join(PACKAGES))
+
+
+def check_venv():
+    python = VENV / "bin" / "python"
+    if not python.exists():
+        add("FAIL", f"{VENV} does not exist", "python3 " + str(UPDATE))
+        return
+    missing = [p for p in PIP_PACKAGES if not quiet([str(python), "-m", "pip", "show", p])]
+    if missing:
+        add("FAIL", "Missing pip packages in .venv: " + ", ".join(missing), "python3 " + str(UPDATE))
+    else:
+        add("OK", ".venv with " + ", ".join(PIP_PACKAGES))
+
+
+def check_fonts():
+    system = Path("/usr/share/fonts/truetype/dejavu")
+    names = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
+    if all((system / n).is_file() for n in names) or all((FONTS / n).is_file() for n in names):
+        add("OK", "DejaVu fonts")
+    else:
+        add("FAIL", "DejaVu fonts not found", "apt-get install -y fonts-dejavu-core")
+
+
+def check_repo():
+    needed = [MAIN, MANIFEST, UPDATE, MAINTENANCE / "Lab", WHATSAPP_BUSINESS, INQUIRIES, INVOICER, WEB_UI_UI / "Home.html"]
+    missing = [str(p.relative_to(ROOT)) for p in needed if not p.is_file()]
+    if missing:
+        add("FAIL", "Missing files: " + ", ".join(missing), f"git -C {ROOT} checkout -- " + " ".join(missing))
+    else:
+        add("OK", "Repo files")
+    if not shutil.which("git") or not (ROOT / ".git").exists():
+        add("WARN", "Not a git repository")
+        return
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    version = git("log", "-1", "--format=%s")
+    sha = git("rev-parse", "--short", "HEAD")
+    add("INFO", f"Branch: {branch}, version: {version} ({sha})")
+    changes = [l for l in git("status", "--porcelain").splitlines() if l]
+    if changes:
+        add("INFO", f"{len(changes)} uncommitted changes")
+
+
+def check_lab_command():
+    lab = MAINTENANCE / "Lab"
+    found = shutil.which("Lab")
+    if not found:
+        add("FAIL", "Command Lab not found in PATH", "python3 " + str(APP / "Launcher" / "Launcher.py"))
+    elif Path(found).resolve() != lab.resolve():
+        add("WARN", "Command Lab points to " + str(Path(found).resolve()))
+    elif not os.access(str(lab), os.X_OK):
+        add("FAIL", "Lab is not executable", "chmod +x " + str(lab))
+    else:
+        add("OK", "Command Lab")
+
+
+def check_config():
+    files = sorted(USER.glob("*.yml")) if USER.is_dir() else []
+    if not files:
+        add("WARN", "No yml files in " + str(USER))
+        return
+    try:
+        import yaml
+    except ImportError:
+        add("WARN", "yaml module not available, config files not parsed", "run Lab verify, it uses .venv")
+        return
+    bad = []
+    for f in files:
+        try:
+            yaml.safe_load(f.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            bad.append(f.name)
+    if bad:
+        add("FAIL", "Config files do not parse: " + ", ".join(bad), "edit the file in " + str(USER))
+    else:
+        add("OK", "Config files: " + ", ".join(f.name for f in files))
+
+
+def check_dirs():
+    for label, path in (("User", USER), ("Drive", DRIVE)):
+        if label == "User" and not path.exists():
+            continue
+        if not path.is_dir():
+            add("FAIL", f"{label} folder missing: {path}", "python3 " + str(APP / "Launcher" / "Launcher.py"))
+        elif not os.access(str(path), os.W_OK):
+            add("FAIL", f"{label} folder is not writable: {path}", f"chown -R $(id -un) {path}")
+        else:
+            add("OK", f"{label} folder writable")
+
+
+def check_crlf():
+    files = [MAIN, MAINTENANCE / "Lab", *APP.rglob("*.py")]
+    bad = []
+    for f in files:
+        try:
+            if b"\r\n" in f.read_bytes():
+                bad.append(f)
+        except OSError:
+            pass
+    if bad:
+        add("FAIL", "CRLF line endings in: " + ", ".join(str(f.relative_to(ROOT)) for f in bad),
+            "sed -i 's/\\r$//' " + " ".join(str(f) for f in bad))
+    else:
+        add("OK", "Line endings (LF)")
+
+
+def check_running():
+    run_dir = Path(os.environ.get("TMPDIR") or "/tmp") / "gere-lab"
+    pid = None
+    try:
+        pid = int((run_dir / "lab.pid").read_text().strip())
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        pid = None
+    except PermissionError:
+        pass
+    except (OSError, ValueError):
+        pid = None
+    if pid is None:
+        add("INFO", "Gere-Lab is not running")
+        return
+    add("OK", f"Gere-Lab is running (PID {pid})")
+    if http_status(f"http://127.0.0.1:{WEB_PORT}/Ui/Home.html") == 200:
+        add("OK", f"Panel answers on port {WEB_PORT}")
+    else:
+        add("FAIL", f"Panel does not answer on port {WEB_PORT}", f"Lab restart (log: {run_dir / 'lab.log'})")
+    try:
+        cloud = (read_yaml(WEB_CONFIG).get("whatsapp") or {}).get("cloud_api") or {}
+    except Exception:
+        return
+    if cloud.get("enabled") is True:
+        keys = (("verify_token", "WHATSAPP_VERIFY_TOKEN"), ("app_secret", "WHATSAPP_APP_SECRET"))
+        empty = [k for k, env in keys if not (os.environ.get(env) or cloud.get(k))]
+        if empty:
+            add("FAIL", "Cloud API is enabled but empty: " + ", ".join(empty), "fill them in Settings (WhatsApp)")
+            return
+        port = int(cloud.get("port") or 8081)
+        if http_status(f"http://127.0.0.1:{port}/") is not None:
+            add("OK", f"Webhook answers on port {port}")
+        else:
+            add("FAIL", f"Webhook does not answer on port {port}", f"Lab restart (log: {run_dir / 'lab.log'})")
+
+
+def check_libcrypt():
+    try:
+        ctypes.CDLL("libcrypt.so.1")
+    except OSError:
+        add("WARN", "libcrypt.so.1 not found, Lab remove cannot verify the root password", "apt-get install -y libcrypt1")
+    else:
+        add("OK", "libcrypt")
+
+
+def check_wsl():
+    if not is_wsl():
+        return
+    state = "running" if Path("/run/systemd/system").is_dir() else "not running"
+    add("INFO", f"WSL: systemd {state} (Gere-Lab does not need it)")
+    if shutil.which("wslinfo"):
+        try:
+            mode = subprocess.run(["wslinfo", "--networking-mode"], capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            mode = ""
+        if mode:
+            add("INFO", "WSL networking mode: " + mode)
+
+
+def check_exposure():
+    if WEB_HOST not in ("127.0.0.1", "localhost"):
+        add("WARN", f"Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
+
+
+def write_log():
+    try:
+        LOGS.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d_%H%M%S")
+        (LOGS / f"Log_Verify_{stamp}.log").write_text("\n".join(LINES) + "\n", encoding="utf-8")
+        old = sorted(LOGS.glob("Log_Verify_*.log"))[:-LOG_KEEP]
+        for f in old:
+            f.unlink()
+    except OSError as e:
+        print(f"Could not write log: {e}")
+
+
+def main():
+    if [a for a in sys.argv[1:] if a != "--quick"]:
+        print("Usage: Verify_Lab.py [--quick]")
+        return 2
+    add("INFO", "Mode: " + ("quick" if QUICK else "full"))
+    for check in (check_environment, check_wsl, check_packages, check_venv, check_fonts, check_libcrypt, check_repo, check_lab_command,
+                  check_config, check_dirs, check_crlf, check_running, check_exposure, *([] if QUICK else FULL_CHECKS)):
+        try:
+            check()
+        except Exception as e:
+            add("FAIL", f"{check.__name__} crashed: {e}")
+    counts = {k: RESULTS.count(k) for k in ("OK", "WARN", "FAIL")}
+    add("INFO", f"Result: {counts['OK']} OK, {counts['WARN']} WARN, {counts['FAIL']} FAIL")
+    write_log()
+    return 1 if counts["FAIL"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

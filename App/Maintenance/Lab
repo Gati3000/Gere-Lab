@@ -210,7 +210,11 @@ lab_update() {
     fi
 
     echo "Zaktualizowano do $(git -C "$REPO_DIR" rev-parse --short HEAD) ($branch)."
-    [[ $was_running -eq 1 ]] && lab_start
+    if [[ $was_running -eq 1 ]]; then
+        lab_start
+        sleep 3
+    fi
+    lab_verify
     return 0
 }
 

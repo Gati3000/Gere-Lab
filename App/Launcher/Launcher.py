@@ -21,7 +21,7 @@ LAB = REPO / "App" / "Maintenance" / "Lab"
 BIN_DIR = Path(os.environ.get("GERE_BIN_DIR") or "/usr/local/bin")
 DRIVE_DIR = Path(os.environ.get("GERE_DRIVE_DIR") or REPO.parent / "Gere-Drive")
 sys.path.insert(0, str(REPO / "App"))
-from Manifest import DRIVE_URL, DRIVE_BRANCH
+from Manifest import DRIVE_URL, DRIVE_BRANCH, VENV
 MARK = Path.home() / ".config" / "gere-lab" / "first-run-done"
 
 BLUE, CYAN, GREEN = "\033[34m", "\033[96m", "\033[32m"
@@ -249,6 +249,25 @@ def warn_sudo():
     return ask("Continue as root anyway?")
 
 
+def run_verify():
+    verify = REPO / "App" / "Maintenance" / "Verify_Lab.py"
+    if not verify.is_file():
+        return []
+    python = REPO / VENV / "bin" / "python"
+    r = subprocess.run([str(python) if python.exists() else sys.executable, str(verify)],
+                       capture_output=True, text=True)
+    lines = r.stdout.splitlines()
+    problems = []
+    for i, line in enumerate(lines):
+        if line.startswith("[FAIL]"):
+            problems.append(line)
+            if i + 1 < len(lines) and lines[i + 1].strip().startswith("fix:"):
+                problems.append(lines[i + 1])
+    if r.returncode != 0 and not problems:
+        problems.append("Verify_Lab.py crashed: " + (r.stderr.strip().splitlines() or ["no output"])[-1])
+    return problems
+
+
 def main():
     if "--banner" in sys.argv[1:]:
         banner()
@@ -275,6 +294,13 @@ def main():
     MARK.parent.mkdir(parents=True, exist_ok=True)
     MARK.touch()
     check_updates()
+    problems = run_verify()
+    if problems:
+        print(f"\n  {RED}Gere Lab finished with errors:{RESET}")
+        for line in problems:
+            print("  " + line)
+        print(f"  {WHITE}Details: Lab verify{RESET}\n")
+        return 0
     print(f"\n  {GREEN}Gere Lab is set up.{RESET}")
     print(f"  {WHITE}Run program with command Lab start{RESET}\n")
     return 0
