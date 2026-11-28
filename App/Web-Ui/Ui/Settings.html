@@ -145,6 +145,7 @@ document.getElementById("saveBtn").onclick = async () => {
     const saved = await r.json();
     fill(saved);
     note.textContent = Common.t("saved");
+    if (saved.missing && saved.missing.length) note.textContent = Common.t("waMissing") + " " + saved.missing.join(", ");
     if (saved.restart) restartModal.classList.add("open");
   } catch (e) { note.textContent = Common.t("saveFailed"); console.error("config save failed:", e); }
 };

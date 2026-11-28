@@ -61,6 +61,14 @@ def whatsapp_view(cfg):
     return out
 
 
+def whatsapp_missing(cfg):
+    saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
+    cloud = saved.get("cloud_api") if isinstance(saved.get("cloud_api"), dict) else {}
+    if cloud.get("enabled") is not True:
+        return []
+    return [name for name in ("verify_token", "app_secret") if not cloud.get(name)]
+
+
 def whatsapp_merge(cfg, incoming):
     if not isinstance(cfg.get("whatsapp"), dict):
         cfg["whatsapp"] = {}
@@ -83,7 +91,12 @@ def whatsapp_merge(cfg, incoming):
             if value == "":
                 target.pop(name, None)
                 continue
-            target[name] = kind(value)
+            converted = kind(value)
+            if name == "port" and not 1 <= converted <= 65535:
+                raise ValueError("port out of range")
+            if name == "path" and not converted.startswith("/"):
+                raise ValueError("path must start with /")
+            target[name] = converted
 
 
 TEST_REQUIRED = {
@@ -150,6 +163,8 @@ def invoice_route(path):
 
 
 class H(http.server.SimpleHTTPRequestHandler):
+    timeout = 15
+
     def translate_path(self, path):
         path = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlparse(path).path))
         parts = [p for p in path.split("/") if p and p not in (".", "..")]
@@ -249,7 +264,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         except OSError:
             return self.send_error(500, "Config write failed")
         removed = prune(retention_days(cfg))
-        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "restart": restart})
+        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
 
     def save_link(self, data):
         try:
@@ -336,4 +351,4 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 socketserver.TCPServer.allow_reuse_address = True
-socketserver.TCPServer((WEB_HOST, PORT), H).serve_forever()
+http.server.ThreadingHTTPServer((WEB_HOST, PORT), H).serve_forever()

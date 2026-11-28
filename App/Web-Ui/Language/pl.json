@@ -70,6 +70,7 @@
  "waTestMissing": "Najpierw uzupełnij i zapisz pola",
  "waTestBadKey": "Odrzucone, sprawdź ID i klucz",
  "waTestNoConn": "Brak połączenia",
+ "waMissing": "Cloud API włączone, ale brakuje:",
  "waTestFail": "Test nie powiódł się",
  "shipment": "Etykiety",
  "shipmentTitle": "Edycja i druk etykiety",

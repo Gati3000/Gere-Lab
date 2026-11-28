@@ -70,6 +70,7 @@
  "waTestMissing": "Fill in and save the fields first",
  "waTestBadKey": "Rejected, check the ID and key",
  "waTestNoConn": "No connection",
+ "waMissing": "Cloud API enabled but missing:",
  "waTestFail": "Test failed",
  "shipment": "Labels",
  "shipmentTitle": "Edit and print label",

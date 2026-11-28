@@ -70,6 +70,7 @@
  "waTestMissing": "Primero rellena y guarda los campos",
  "waTestBadKey": "Rechazado, revisa el ID y la clave",
  "waTestNoConn": "Sin conexión",
+ "waMissing": "Cloud API activada pero falta:",
  "waTestFail": "La prueba falló",
  "shipment": "Etiquetas",
  "shipmentTitle": "Editar e imprimir etiqueta",
