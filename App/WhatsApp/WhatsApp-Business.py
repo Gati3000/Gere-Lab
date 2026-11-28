@@ -154,9 +154,12 @@ def store_message(msg, cfg):
         sent_ts = None
     photos, missing = fetch_photos(msg, sender, msg_id, sent_ts, cfg)
     if not text and not photos and not missing:
-        log.warning("Wiadomość %s (typ %s) nie ma tekstu ani zdjęcia, pomijam", msg_id, msg.get("type"))
-        return 0
-    saved = save_message(sender, msg_id, text, sent_ts, photos, missing)
+        kind = str(msg.get("type") or "unknown")
+        if kind in ("reaction", "system"):
+            log.info("Wiadomość %s (typ %s) pomijam", msg_id, kind)
+            return 0
+        text = "[" + kind + "]"
+    saved = save_message(sender, msg_id, text, sent_ts, photos, missing, "cloud_api")
     if saved:
         log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
     return saved

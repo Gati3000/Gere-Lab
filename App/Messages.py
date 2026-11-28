@@ -63,7 +63,7 @@ def prune(days=None):
     return removed
 
 
-def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=None):
+def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=None, channel=None):
     """Dopisuje wiadomość do pliku z jej dnia. Zwraca 1 = zapisano, 0 = duplikat."""
     when = datetime.fromtimestamp(sent_at) if sent_at else datetime.now()
     path = DRIVE_MESSAGES / f"{when:%Y-%m-%d}.jsonl"
@@ -73,6 +73,8 @@ def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=
         record["photos"] = list(photos)
     if media_missing:
         record["media_missing"] = list(media_missing)
+    if channel:
+        record["channel"] = channel
     line = json.dumps(record, ensure_ascii=False)
     with LOCK:
         DRIVE_MESSAGES.mkdir(parents=True, exist_ok=True)

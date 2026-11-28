@@ -120,5 +120,14 @@
  "restartLater": "Restart later",
  "restartNow": "Restart now",
  "restartDone": "Webhook restarted",
- "restartFailed": "Restart failed. Use Lab restart"
+ "restartFailed": "Restart failed. Use Lab restart",
+ "statusOff": "No connection to the server",
+ "statusNone": "No WhatsApp channel is enabled",
+ "statusRunning": "running",
+ "statusDown": "not responding",
+ "statusLast": "last message",
+ "statusNoMsg": "none",
+ "statusCloud": "Cloud API",
+ "statusBridge": "Regular WhatsApp",
+ "statusMissing": "Fill in Settings:"
 }

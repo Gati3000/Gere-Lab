@@ -86,9 +86,12 @@ def store_event(event, cfg):
         return 0
     text = str(msg.get("body") or "").strip()
     if not text:
-        log.warning("Wiadomość %s nie ma tekstu, pomijam", msg_id)
-        return 0
-    saved = save_message(sender, msg_id, text, to_timestamp(msg.get("timestamp")))
+        kind = str(msg.get("type") or "")
+        if not msg.get("hasMedia") and kind in ("", "chat"):
+            log.warning("Wiadomość %s nie ma tekstu, pomijam", msg_id)
+            return 0
+        text = "[" + (kind or "media") + "]"
+    saved = save_message(sender, msg_id, text, to_timestamp(msg.get("timestamp")), channel="bridge")
     if saved:
         log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
     return saved

@@ -1,4 +1,4 @@
-import http.server, socketserver, sys, posixpath, urllib.parse, urllib.request, urllib.error, json, os, yaml, signal
+import http.server, socketserver, sys, posixpath, urllib.parse, urllib.request, urllib.error, json, os, yaml, signal, socket
 from pathlib import Path
 
 
@@ -187,6 +187,33 @@ def invoice_route(path):
     return None
 
 
+def port_open(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def channel_status(cfg):
+    saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
+    last = {}
+    for m in read_messages(retention_days(cfg), 500):
+        channel = m.get("channel")
+        if channel and channel not in last:
+            last[channel] = str(m.get("time") or "")
+    out = {}
+    for name, default in (("cloud_api", 8081), ("bridge", 8082)):
+        values = saved.get(name) if isinstance(saved.get(name), dict) else {}
+        try:
+            port = int(values.get("port") or default)
+        except (TypeError, ValueError):
+            port = default
+        enabled = values.get("enabled") is True
+        out[name] = {"enabled": enabled, "listening": enabled and port_open(port), "last": last.get(name, "")}
+    return out
+
+
 class H(http.server.SimpleHTTPRequestHandler):
     timeout = 15
 
@@ -221,6 +248,12 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
+        if urllib.parse.urlparse(self.path).path == "/api/status":
+            try:
+                cfg = read_config()
+                return self.send_json(200, {"channels": channel_status(cfg), "missing": whatsapp_missing(cfg)})
+            except (OSError, yaml.YAMLError):
+                return self.send_error(500, "Status read failed")
         if urllib.parse.urlparse(self.path).path == "/api/messages":
             try:
                 return self.send_json(200, {"messages": read_messages(retention_days())})

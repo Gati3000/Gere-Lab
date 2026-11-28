@@ -120,5 +120,14 @@
  "restartLater": "Restartuj później",
  "restartNow": "Restartuj teraz",
  "restartDone": "Webhook zrestartowany",
- "restartFailed": "Restart się nie udał. Użyj Lab restart"
+ "restartFailed": "Restart się nie udał. Użyj Lab restart",
+ "statusOff": "Brak połączenia z serwerem",
+ "statusNone": "Żaden tor WhatsApp nie jest włączony",
+ "statusRunning": "działa",
+ "statusDown": "nie odpowiada",
+ "statusLast": "ostatnia wiadomość",
+ "statusNoMsg": "brak",
+ "statusCloud": "Cloud API",
+ "statusBridge": "Zwykły WhatsApp",
+ "statusMissing": "Uzupełnij w Ustawieniach:"
 }
