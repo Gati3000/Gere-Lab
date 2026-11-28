@@ -216,6 +216,19 @@ def check_running():
     else:
         add("FAIL", f"Panel does not answer on port {WEB_PORT}", f"Lab restart (log: {run_dir / 'lab.log'})")
     try:
+        bridge = (read_yaml(WEB_CONFIG).get("whatsapp") or {}).get("bridge") or {}
+    except Exception:
+        bridge = {}
+    if bridge.get("enabled") is True:
+        if not (os.environ.get("WHATSAPP_BRIDGE_HMAC_KEY") or bridge.get("hmac_key")):
+            add("FAIL", "Bridge is enabled but hmac_key is empty", "fill it in Settings (WhatsApp)")
+        else:
+            bridge_port = int(bridge.get("port") or 8082)
+            if http_status(f"http://127.0.0.1:{bridge_port}/") is not None:
+                add("OK", f"Bridge receiver answers on port {bridge_port}")
+            else:
+                add("FAIL", f"Bridge receiver does not answer on port {bridge_port}", f"Lab restart (log: {run_dir / 'lab.log'})")
+    try:
         cloud = (read_yaml(WEB_CONFIG).get("whatsapp") or {}).get("cloud_api") or {}
     except Exception:
         return

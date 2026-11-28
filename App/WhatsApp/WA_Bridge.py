@@ -107,8 +107,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def config(self):
+        try:
+            return load_config()
+        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
+            log.exception("Błąd konfiguracji odbiornika Bridge")
+            return None
+
     def do_POST(self):
-        cfg = load_config()
+        cfg = self.config()
+        if cfg is None:
+            return self.reply(503)
         if self.path.split("?")[0] != cfg["path"]:
             return self.reply(404)
         try:

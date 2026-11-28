@@ -19,7 +19,10 @@ WHATSAPP_FIELDS = {
         "enabled": (bool, False), "host": (str, False), "port": (int, False), "path": (str, False), "phone_number_id": (str, False),
         "verify_token": (str, True), "app_secret": (str, True), "access_token": (str, True),
     },
-    "bridge": {"enabled": (bool, False), "url": (str, False), "session": (str, False), "api_key": (str, True)},
+    "bridge": {
+        "enabled": (bool, False), "url": (str, False), "session": (str, False), "api_key": (str, True),
+        "host": (str, False), "port": (int, False), "path": (str, False), "hmac_key": (str, True),
+    },
     "provider": {"enabled": (bool, False), "account_id": (str, False), "sender_number": (str, False), "auth_token": (str, True)},
 }
 
@@ -64,9 +67,13 @@ def whatsapp_view(cfg):
 def whatsapp_missing(cfg):
     saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
     cloud = saved.get("cloud_api") if isinstance(saved.get("cloud_api"), dict) else {}
-    if cloud.get("enabled") is not True:
-        return []
-    return [name for name in ("verify_token", "app_secret") if not cloud.get(name)]
+    bridge = saved.get("bridge") if isinstance(saved.get("bridge"), dict) else {}
+    out = []
+    if cloud.get("enabled") is True:
+        out += [name for name in ("verify_token", "app_secret") if not cloud.get(name)]
+    if bridge.get("enabled") is True:
+        out += [name for name in ("url", "hmac_key") if not bridge.get(name)]
+    return out
 
 
 def whatsapp_merge(cfg, incoming):
@@ -117,6 +124,28 @@ def http_check(url, headers):
         return "waTestNoConn"
 
 
+def bridge_check(values):
+    base = str(values["url"]).strip().rstrip("/")
+    if urllib.parse.urlparse(base).scheme not in ("http", "https"):
+        return "waTestMissing"
+    session = urllib.parse.quote(str(values.get("session") or "default"), safe="")
+    headers = {"X-Api-Key": str(values["api_key"])} if values.get("api_key") else {}
+    req = urllib.request.Request(base + "/api/sessions/" + session, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=TEST_TIMEOUT) as r:
+            data = json.loads(r.read(65536).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return "waTestBadKey" if e.code in (401, 403) else "waTestFail"
+    except (urllib.error.URLError, OSError, ValueError):
+        return "waTestNoConn"
+    status = str(data.get("status", "")).upper() if isinstance(data, dict) else ""
+    if status == "WORKING":
+        return "waTestOk"
+    if status == "SCAN_QR_CODE":
+        return "waTestScan"
+    return "waTestStopped"
+
+
 def whatsapp_test(cfg, section):
     saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
     values = saved.get(section) if isinstance(saved.get(section), dict) else {}
@@ -126,11 +155,7 @@ def whatsapp_test(cfg, section):
         url = "https://graph.facebook.com/" + urllib.parse.quote(str(values["phone_number_id"]), safe="")
         return http_check(url, {"Authorization": "Bearer " + str(values["access_token"])})
     if section == "bridge":
-        url = str(values["url"]).strip()
-        if urllib.parse.urlparse(url).scheme not in ("http", "https"):
-            return "waTestMissing"
-        headers = {"X-Api-Key": str(values["api_key"])} if values.get("api_key") else {}
-        return http_check(url, headers)
+        return bridge_check(values)
     return "waTestFilled"
 
 
