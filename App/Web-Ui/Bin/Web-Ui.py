@@ -146,6 +146,31 @@ def bridge_check(values):
     return "waTestStopped"
 
 
+def bridge_qr(values):
+    base = str(values.get("url") or "").strip().rstrip("/")
+    if urllib.parse.urlparse(base).scheme not in ("http", "https"):
+        return {"code": "waTestMissing"}
+    session = urllib.parse.quote(str(values.get("session") or "default"), safe="")
+    headers = {"Accept": "application/json"}
+    if values.get("api_key"):
+        headers["X-Api-Key"] = str(values["api_key"])
+    req = urllib.request.Request(base + "/api/" + session + "/auth/qr", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=TEST_TIMEOUT) as r:
+            data = json.loads(r.read(1048576).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            return {"code": "waTestBadKey"}
+        return {"code": bridge_check(values)}
+    except (urllib.error.URLError, OSError, ValueError):
+        return {"code": "waTestNoConn"}
+    mime = str(data.get("mimetype", "")) if isinstance(data, dict) else ""
+    image = str(data.get("data", "")) if isinstance(data, dict) else ""
+    if mime not in ("image/png", "image/jpeg") or not image or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" for c in image):
+        return {"code": "waTestFail"}
+    return {"code": "waTestScan", "qr": "data:" + mime + ";base64," + image}
+
+
 def whatsapp_test(cfg, section):
     saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
     values = saved.get(section) if isinstance(saved.get(section), dict) else {}
@@ -254,6 +279,14 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(200, {"channels": channel_status(cfg), "missing": whatsapp_missing(cfg)})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Status read failed")
+        if urllib.parse.urlparse(self.path).path == "/api/bridge/qr":
+            try:
+                cfg = read_config()
+                saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
+                values = saved.get("bridge") if isinstance(saved.get("bridge"), dict) else {}
+                return self.send_json(200, bridge_qr(values))
+            except (OSError, yaml.YAMLError):
+                return self.send_error(500, "Config read failed")
         if urllib.parse.urlparse(self.path).path == "/api/messages":
             try:
                 return self.send_json(200, {"messages": read_messages(retention_days())})

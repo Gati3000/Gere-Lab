@@ -56,6 +56,9 @@
         <label><span data-i18n="waPath"></span><input data-k="bridge.path" type="text" autocomplete="off" placeholder="/waha"></label>
         </div>
         <div class="testrow"><button class="btn" type="button" data-test="bridge" data-i18n="waTest"></button><span class="note" data-result="bridge"></span></div>
+        <p data-i18n="waQrHint"></p>
+        <div class="testrow"><button class="btn" type="button" id="qrBtn" data-i18n="waQr"></button><span class="note" id="qrNote"></span></div>
+        <img id="qrImg" alt="QR" hidden style="margin-top:12px;max-width:260px;border-radius:12px;background:#fff;padding:8px">
       </div>
       <div class="block">
         <div class="blockhead">
@@ -171,6 +174,23 @@ document.querySelectorAll("[data-test]").forEach(btn => btn.onclick = async () =
     out.textContent = Common.t((await r.json()).code);
   } catch (e) { out.textContent = Common.t("waTestFail"); console.error("test failed:", e); }
 });
+let qrTimer = null;
+async function showQr() {
+  clearTimeout(qrTimer);
+  const note = document.getElementById("qrNote");
+  const img = document.getElementById("qrImg");
+  note.textContent = Common.t("waTesting");
+  try {
+    const r = await fetch("/api/bridge/qr");
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    img.hidden = !d.qr;
+    if (d.qr) img.src = d.qr;
+    note.textContent = Common.t(d.code);
+    if (d.code === "waTestScan") qrTimer = setTimeout(showQr, 5000);
+  } catch (e) { img.hidden = true; note.textContent = Common.t("waTestFail"); console.error("qr failed:", e); }
+}
+document.getElementById("qrBtn").onclick = showQr;
 load();
 </script>
 </body>

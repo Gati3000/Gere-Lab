@@ -52,6 +52,8 @@
  "waApiKey": "Klucz API",
  "waHmacKey": "Klucz webhooka (HMAC)",
  "waTestScan": "Czeka na skan QR w WAHA",
+ "waQr": "Pokaż kod QR",
+ "waQrHint": "W telefonie: WhatsApp, Połączone urządzenia, Połącz urządzenie i zeskanuj kod.",
  "waTestStopped": "Sesja nie działa",
  "waSession": "Nazwa sesji",
  "waAccountId": "Account SID / ID klienta",

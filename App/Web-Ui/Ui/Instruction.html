@@ -238,7 +238,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
         <li><b>Bridge (WhatsApp Web)</b> - zewnętrzny most do zwykłego WhatsAppa, np. WAHA. Podajesz jego <i>Link (URL)</i> (np. <code>http://localhost:3000</code>), <i>Klucz API</i> i <i>Nazwę sesji</i> (domyślnie <code>default</code>).</li>
         <li><b>Dostawca zewnętrzny</b> - pośrednik z oficjalnym API, np. Twilio lub 360dialog. Pola: <i>Account SID / ID klienta</i>, <i>Auth token / klucz API</i> i <i>Numer nadawcy</i>.</li>
       </ul>
-      <p class="warn">Działa tylko Cloud API. Bridge i Dostawca zewnętrzny mają na razie tylko pola ustawień, żaden kod ich nie używa.</p>
+      <p class="warn">Działają Cloud API i Bridge. Dostawca zewnętrzny ma na razie tylko pola ustawień, żaden kod go nie używa.</p>
       <p class="meta">Pola z hasłami (tokeny, sekrety, klucze) są ukryte jako ********. Jeśli ich nie ruszysz, zostają bez zmian po zapisie. Dane trafiają do pliku User/Web-Config.yml.</p>
     </div>
     <div data-l="en">
@@ -248,7 +248,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
         <li><b>Bridge (WhatsApp Web)</b> - an external bridge to regular WhatsApp, e.g. WAHA. You enter its <i>Link (URL)</i> (e.g. <code>http://localhost:3000</code>), <i>API key</i> and <i>Session name</i> (default <code>default</code>).</li>
         <li><b>External provider</b> - an intermediary with the official API, e.g. Twilio or 360dialog. Fields: <i>Account SID / client ID</i>, <i>Auth token / API key</i> and <i>Sender number</i>.</li>
       </ul>
-      <p class="warn">Only Cloud API works. Bridge and External provider only have settings fields for now, no code uses them.</p>
+      <p class="warn">Cloud API and Bridge work. External provider only has settings fields for now, no code uses it.</p>
       <p class="meta">Secret fields (tokens, secrets, keys) are hidden as ********. If you do not touch them they stay unchanged after saving. Data is stored in User/Web-Config.yml.</p>
     </div>
     <div data-l="es">
@@ -258,7 +258,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
         <li><b>Bridge (WhatsApp Web)</b> - un puente externo al WhatsApp normal, p. ej. WAHA. Indicas su <i>Enlace (URL)</i> (p. ej. <code>http://localhost:3000</code>), <i>Clave API</i> y <i>Nombre de sesión</i> (por defecto <code>default</code>).</li>
         <li><b>Proveedor externo</b> - un intermediario con la API oficial, p. ej. Twilio o 360dialog. Campos: <i>Account SID / ID de cliente</i>, <i>Auth token / clave API</i> y <i>Número remitente</i>.</li>
       </ul>
-      <p class="warn">Solo funciona Cloud API. Bridge y Proveedor externo solo tienen campos de ajustes por ahora, ningún código los usa.</p>
+      <p class="warn">Funcionan Cloud API y Bridge. Proveedor externo solo tiene campos de ajustes por ahora, ningún código lo usa.</p>
       <p class="meta">Los campos secretos (tokens, secretos, claves) se ocultan como ********. Si no los tocas, se mantienen sin cambios al guardar. Los datos se guardan en User/Web-Config.yml.</p>
     </div>
   </div>
@@ -301,6 +301,69 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
 </details>
 
 <!-- ================= LINKI ================= -->
+<details>
+  <summary><span data-l="pl">Jak podłączyć WhatsApp (krok po kroku)</span><span data-l="en">How to connect WhatsApp (step by step)</span><span data-l="es">Cómo conectar WhatsApp (paso a paso)</span></summary>
+  <div class="body">
+    <div data-l="pl">
+      <p><b>Zwykły WhatsApp (Bridge)</b> - najprostszy sposób.</p>
+      <ol>
+        <li>Instalator wypełnia pola Bridge w Ustawieniach (URL, klucz API, klucz webhooka).</li>
+        <li>Wejdź w Ustawienia, sekcja Bridge, i kliknij <i>Pokaż kod QR</i>.</li>
+        <li>W telefonie: WhatsApp, Połączone urządzenia, Połącz urządzenie, zeskanuj kod.</li>
+        <li>Po zeskanowaniu obok przycisku pojawi się <i>Połączenie działa</i>. Nowe wiadomości pokażą się na ekranie Home.</li>
+      </ol>
+      <p class="meta">Bridge jest nieoficjalny, więc do testów lepiej użyć zapasowego numeru.</p>
+      <p><b>WhatsApp Business (Cloud API, Meta)</b></p>
+      <ol>
+        <li>W panelu deweloperskim Meta, w aplikacji z produktem WhatsApp, znajdziesz <i>Phone Number ID</i>, <i>Access token</i> i <i>App secret</i>. Wpisz je w Ustawieniach, sekcja Cloud API.</li>
+        <li><i>Verify token</i> wymyślasz sam. Ten sam ciąg wpisujesz w Ustawieniach i w konfiguracji webhooka w Meta.</li>
+        <li>Adres webhooka wypisuje instalator na końcu (adres tunelu plus <code>/webhook</code>). Wklej go w konfiguracji webhooka w Meta.</li>
+        <li>Instalator prosi o zalogowanie do Tailscale (link w terminalu) i o włączenie Funnel w panelu administracyjnym Tailscale. Bez tego Meta nie dotrze do serwera.</li>
+        <li>Po włączeniu Cloud API zrestartuj program: <code>Lab restart</code>.</li>
+      </ol>
+      <p class="meta">Wygląd panelu Meta się zmienia, dokładne kliknięcia opisuje dokumentacja Meta.</p>
+    </div>
+    <div data-l="en">
+      <p><b>Regular WhatsApp (Bridge)</b> - the simplest way.</p>
+      <ol>
+        <li>The installer fills in the Bridge fields in Settings (URL, API key, webhook key).</li>
+        <li>Go to Settings, Bridge section, and click <i>Show QR code</i>.</li>
+        <li>On the phone: WhatsApp, Linked devices, Link a device, scan the code.</li>
+        <li>After scanning, <i>Connection OK</i> appears next to the button. New messages show up on the Home screen.</li>
+      </ol>
+      <p class="meta">Bridge is unofficial, so for tests it is better to use a spare number.</p>
+      <p><b>WhatsApp Business (Cloud API, Meta)</b></p>
+      <ol>
+        <li>In the Meta developer dashboard, in the app with the WhatsApp product, you find the <i>Phone Number ID</i>, <i>Access token</i> and <i>App secret</i>. Enter them in Settings, Cloud API section.</li>
+        <li>You make up the <i>Verify token</i> yourself. Enter the same string in Settings and in the webhook configuration in Meta.</li>
+        <li>The installer prints the webhook address at the end (tunnel address plus <code>/webhook</code>). Paste it into the webhook configuration in Meta.</li>
+        <li>The installer asks you to log in to Tailscale (link in the terminal) and to enable Funnel in the Tailscale admin panel. Without it Meta cannot reach the server.</li>
+        <li>After enabling Cloud API, restart the program: <code>Lab restart</code>.</li>
+      </ol>
+      <p class="meta">The Meta dashboard changes over time, see Meta's documentation for the exact clicks.</p>
+    </div>
+    <div data-l="es">
+      <p><b>WhatsApp normal (Bridge)</b> - la forma más sencilla.</p>
+      <ol>
+        <li>El instalador rellena los campos de Bridge en Ajustes (URL, clave API, clave del webhook).</li>
+        <li>Ve a Ajustes, sección Bridge, y pulsa <i>Mostrar código QR</i>.</li>
+        <li>En el móvil: WhatsApp, Dispositivos vinculados, Vincular un dispositivo, escanea el código.</li>
+        <li>Tras escanear, junto al botón aparece <i>Conexión correcta</i>. Los mensajes nuevos se muestran en la pantalla Home.</li>
+      </ol>
+      <p class="meta">Bridge no es oficial, por eso para las pruebas es mejor usar un número de reserva.</p>
+      <p><b>WhatsApp Business (Cloud API, Meta)</b></p>
+      <ol>
+        <li>En el panel de desarrolladores de Meta, en la app con el producto WhatsApp, encuentras el <i>Phone Number ID</i>, el <i>Access token</i> y el <i>App secret</i>. Introdúcelos en Ajustes, sección Cloud API.</li>
+        <li>El <i>Verify token</i> lo inventas tú. Introduce la misma cadena en Ajustes y en la configuración del webhook en Meta.</li>
+        <li>El instalador muestra la dirección del webhook al final (dirección del túnel más <code>/webhook</code>). Pégala en la configuración del webhook en Meta.</li>
+        <li>El instalador pide iniciar sesión en Tailscale (enlace en la terminal) y activar Funnel en el panel de administración de Tailscale. Sin eso Meta no llega al servidor.</li>
+        <li>Tras activar Cloud API, reinicia el programa: <code>Lab restart</code>.</li>
+      </ol>
+      <p class="meta">El panel de Meta cambia con el tiempo, los clics exactos están en la documentación de Meta.</p>
+    </div>
+  </div>
+</details>
+
 <h3 class="grp"><span data-l="pl">Linki stron</span><span data-l="en">Page links</span><span data-l="es">Enlaces</span></h3>
 
 <details>
