@@ -235,7 +235,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p>W Ustawieniach są trzy niezależne bloki. Wypełnij i zaznacz „Używaj” tylko przy tym, z którego korzystasz.</p>
       <ul>
         <li><b>Cloud API (Meta)</b> - oficjalne API WhatsApp Business. Meta wysyła wiadomości na webhook tego serwera. Pola: <i>Phone Number ID</i>, <i>Verify token</i>, <i>App secret</i>, <i>Access token</i> oraz <i>Host</i>, <i>Port</i> i <i>Ścieżka webhooka</i> (podpowiedzi: <code>0.0.0.0</code>, <code>8081</code>, <code>/webhook</code>), czyli adres, pod którym serwer nasłuchuje.</li>
-        <li><b>Bridge (WhatsApp Web)</b> - zewnętrzny most do zwykłego WhatsAppa, np. WAHA. Podajesz jego <i>Link (URL)</i> (np. <code>http://localhost:3000</code>), <i>Klucz API</i> i <i>Nazwę sesji</i> (domyślnie <code>default</code>).</li>
+        <li><b>Bridge (WhatsApp Web)</b> - zewnętrzny most do zwykłego WhatsAppa, np. WAHA. Podajesz jego <i>Link (URL)</i> (np. <code>http://localhost:3000</code>), <i>Klucz API</i>, <i>Nazwę sesji</i> (domyślnie <code>default</code>), <i>Klucz webhooka (HMAC)</i> oraz <i>Host</i>, <i>Port</i> i <i>Ścieżkę webhooka</i> (podpowiedzi: <code>0.0.0.0</code>, <code>8082</code>, <code>/waha</code>).</li>
         <li><b>Dostawca zewnętrzny</b> - pośrednik z oficjalnym API, np. Twilio lub 360dialog. Pola: <i>Account SID / ID klienta</i>, <i>Auth token / klucz API</i> i <i>Numer nadawcy</i>.</li>
       </ul>
       <p class="warn">Działają Cloud API i Bridge. Dostawca zewnętrzny ma na razie tylko pola ustawień, żaden kod go nie używa.</p>
@@ -245,7 +245,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p>Settings has three independent blocks. Fill in and tick “Use” only for the one you actually use.</p>
       <ul>
         <li><b>Cloud API (Meta)</b> - the official WhatsApp Business API. Meta sends messages to this server's webhook. Fields: <i>Phone Number ID</i>, <i>Verify token</i>, <i>App secret</i>, <i>Access token</i>, plus <i>Host</i>, <i>Port</i> and <i>Webhook path</i> (hints: <code>0.0.0.0</code>, <code>8081</code>, <code>/webhook</code>), i.e. where the server listens.</li>
-        <li><b>Bridge (WhatsApp Web)</b> - an external bridge to regular WhatsApp, e.g. WAHA. You enter its <i>Link (URL)</i> (e.g. <code>http://localhost:3000</code>), <i>API key</i> and <i>Session name</i> (default <code>default</code>).</li>
+        <li><b>Bridge (WhatsApp Web)</b> - an external bridge to regular WhatsApp, e.g. WAHA. You enter its <i>Link (URL)</i> (e.g. <code>http://localhost:3000</code>), <i>API key</i>, <i>Session name</i> (default <code>default</code>), <i>Webhook key (HMAC)</i> plus <i>Host</i>, <i>Port</i> and <i>Webhook path</i> (hints: <code>0.0.0.0</code>, <code>8082</code>, <code>/waha</code>).</li>
         <li><b>External provider</b> - an intermediary with the official API, e.g. Twilio or 360dialog. Fields: <i>Account SID / client ID</i>, <i>Auth token / API key</i> and <i>Sender number</i>.</li>
       </ul>
       <p class="warn">Cloud API and Bridge work. External provider only has settings fields for now, no code uses it.</p>
@@ -255,11 +255,80 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p>Ajustes tiene tres bloques independientes. Rellena y marca «Usar» solo en el que utilices.</p>
       <ul>
         <li><b>Cloud API (Meta)</b> - la API oficial de WhatsApp Business. Meta envía los mensajes al webhook de este servidor. Campos: <i>Phone Number ID</i>, <i>Verify token</i>, <i>App secret</i>, <i>Access token</i>, además de <i>Host</i>, <i>Puerto</i> y <i>Ruta del webhook</i> (sugerencias: <code>0.0.0.0</code>, <code>8081</code>, <code>/webhook</code>), es decir, dónde escucha el servidor.</li>
-        <li><b>Bridge (WhatsApp Web)</b> - un puente externo al WhatsApp normal, p. ej. WAHA. Indicas su <i>Enlace (URL)</i> (p. ej. <code>http://localhost:3000</code>), <i>Clave API</i> y <i>Nombre de sesión</i> (por defecto <code>default</code>).</li>
+        <li><b>Bridge (WhatsApp Web)</b> - un puente externo al WhatsApp normal, p. ej. WAHA. Indicas su <i>Enlace (URL)</i> (p. ej. <code>http://localhost:3000</code>), <i>Clave API</i>, <i>Nombre de sesión</i> (por defecto <code>default</code>), <i>Clave del webhook (HMAC)</i>, además de <i>Host</i>, <i>Puerto</i> y <i>Ruta del webhook</i> (sugerencias: <code>0.0.0.0</code>, <code>8082</code>, <code>/waha</code>).</li>
         <li><b>Proveedor externo</b> - un intermediario con la API oficial, p. ej. Twilio o 360dialog. Campos: <i>Account SID / ID de cliente</i>, <i>Auth token / clave API</i> y <i>Número remitente</i>.</li>
       </ul>
       <p class="warn">Funcionan Cloud API y Bridge. Proveedor externo solo tiene campos de ajustes por ahora, ningún código lo usa.</p>
       <p class="meta">Los campos secretos (tokens, secretos, claves) se ocultan como ********. Si no los tocas, se mantienen sin cambios al guardar. Los datos se guardan en User/Web-Config.yml.</p>
+    </div>
+  </div>
+</details>
+
+<details>
+  <summary><span data-l="pl">Meta Cloud API: krok po kroku</span><span data-l="en">Meta Cloud API: step by step</span><span data-l="es">Meta Cloud API: paso a paso</span></summary>
+  <div class="body">
+    <div data-l="pl">
+      <ol>
+        <li>Na developers.facebook.com utwórz aplikację typu Business i dodaj produkt WhatsApp.</li>
+        <li>WhatsApp, API Setup: skopiuj <i>Phone Number ID</i>. Token tymczasowy działa 24 godziny, na stałe użyj tokenu System User z business.facebook.com i wpisz go jako <i>Access token</i>.</li>
+        <li>Ustawienia aplikacji, Podstawowe: skopiuj <i>App secret</i>.</li>
+        <li>W Ustawieniach Gere-Lab wpisz te trzy wartości oraz własny <i>Verify token</i> (dowolny ciąg), zaznacz „Używaj” i zapisz.</li>
+        <li>W Meta, WhatsApp, Configuration: wklej adres webhooka z raportu instalatora i ten sam Verify token, kliknij Verify and save, a przy polu <code>messages</code> kliknij Subscribe.</li>
+      </ol>
+      <p class="meta">Serwer musi być dostępny z internetu przez HTTPS. Instalator robi to przez Tailscale Funnel. Meta pozwala na start pisać tylko z numerów dodanych do listy testowej.</p>
+    </div>
+    <div data-l="en">
+      <ol>
+        <li>At developers.facebook.com create a Business app and add the WhatsApp product.</li>
+        <li>WhatsApp, API Setup: copy the <i>Phone Number ID</i>. The temporary token lasts 24 hours, so for permanent use take a System User token from business.facebook.com and enter it as <i>Access token</i>.</li>
+        <li>App settings, Basic: copy the <i>App secret</i>.</li>
+        <li>In Gere-Lab Settings enter these three values plus your own <i>Verify token</i> (any string), tick “Use” and save.</li>
+        <li>In Meta, WhatsApp, Configuration: paste the webhook address from the installer report and the same Verify token, click Verify and save, then click Subscribe next to <code>messages</code>.</li>
+      </ol>
+      <p class="meta">The server must be reachable from the internet over HTTPS. The installer does this with Tailscale Funnel. At the start Meta only lets you receive from numbers added to the test list.</p>
+    </div>
+    <div data-l="es">
+      <ol>
+        <li>En developers.facebook.com crea una app de tipo Business y añade el producto WhatsApp.</li>
+        <li>WhatsApp, API Setup: copia el <i>Phone Number ID</i>. El token temporal dura 24 horas, para uso permanente toma un token de System User en business.facebook.com y escríbelo como <i>Access token</i>.</li>
+        <li>Ajustes de la app, Básico: copia el <i>App secret</i>.</li>
+        <li>En Ajustes de Gere-Lab escribe estos tres valores y tu propio <i>Verify token</i> (cualquier cadena), marca «Usar» y guarda.</li>
+        <li>En Meta, WhatsApp, Configuration: pega la dirección del webhook del informe del instalador y el mismo Verify token, pulsa Verify and save y junto a <code>messages</code> pulsa Subscribe.</li>
+      </ol>
+      <p class="meta">El servidor debe ser accesible desde internet por HTTPS. El instalador lo hace con Tailscale Funnel. Al principio Meta solo permite recibir de números añadidos a la lista de prueba.</p>
+    </div>
+  </div>
+</details>
+
+<details>
+  <summary><span data-l="pl">WhatsApp zwykły (WAHA): krok po kroku i test zapisu</span><span data-l="en">Regular WhatsApp (WAHA): step by step and save test</span><span data-l="es">WhatsApp normal (WAHA): paso a paso y prueba de guardado</span></summary>
+  <div class="body">
+    <div data-l="pl">
+      <ol>
+        <li>Instalator stawia WAHA w Dockerze, tworzy klucze (HMAC i API) i ustawia webhook sam. Adres WAHA, login i hasło są w raporcie na końcu instalacji.</li>
+        <li>Otwórz WAHA, kliknij Start przy sesji <code>default</code> i zeskanuj kod QR telefonem (WhatsApp, Połączone urządzenia).</li>
+        <li>W Ustawieniach kliknij Test przy Bridge. „Połączenie działa” znaczy, że sesja jest aktywna.</li>
+        <li>Napisz do tego numeru z innego telefonu. Wiadomość pojawi się na Home, a przy „Zwykły WhatsApp” zobaczysz czas ostatniej wiadomości.</li>
+      </ol>
+      <p class="meta">Pełny test zapisu bez telefonu: w terminalu wpisz <code>Lab verify</code>. Wiersze „saves a signed test message” muszą być na zielono (OK) dla obu torów.</p>
+    </div>
+    <div data-l="en">
+      <ol>
+        <li>The installer sets up WAHA in Docker, creates the keys (HMAC and API) and sets the webhook itself. The WAHA address, login and password are in the report at the end of the installation.</li>
+        <li>Open WAHA, click Start on the <code>default</code> session and scan the QR code with the phone (WhatsApp, Linked devices).</li>
+        <li>In Settings click Test next to Bridge. “Connection OK” means the session is active.</li>
+        <li>Write to that number from another phone. The message shows up on Home and next to “Regular WhatsApp” you see the time of the last message.</li>
+      </ol>
+      <p class="meta">Full save test without a phone: type <code>Lab verify</code> in the terminal. The “saves a signed test message” lines must be green (OK) for both channels.</p>
+    </div>
+    <div data-l="es">
+      <ol>
+        <li>El instalador monta WAHA en Docker, crea las claves (HMAC y API) y configura el webhook solo. La dirección de WAHA, el usuario y la clave están en el informe al final de la instalación.</li>
+        <li>Abre WAHA, pulsa Start en la sesión <code>default</code> y escanea el QR con el móvil (WhatsApp, Dispositivos vinculados).</li>
+        <li>En Ajustes pulsa Probar junto a Bridge. «Conexión correcta» significa que la sesión está activa.</li>
+        <li>Escribe a ese número desde otro móvil. El mensaje aparece en Home y junto a «WhatsApp normal» ves la hora del último mensaje.</li>
+      </ol>
+      <p class="meta">Prueba completa de guardado sin móvil: escribe <code>Lab verify</code> en el terminal. Las líneas «saves a signed test message» deben estar en verde (OK) en ambos canales.</p>
     </div>
   </div>
 </details>

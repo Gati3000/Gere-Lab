@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from Manifest import PACKAGES, PIP_PACKAGES
-from Paths import (ROOT, APP, MAIN, MANIFEST, UPDATE, MAINTENANCE, WHATSAPP_BUSINESS, INQUIRIES, INVOICER,
+from Paths import (ROOT, APP, MAIN, MANIFEST, UPDATE, MAINTENANCE, WHATSAPP_BUSINESS, WA_BRIDGE, INQUIRIES, INVOICER,
                    WEB_UI_UI, USER, LOGS, VENV, FONTS, DRIVE, WEB_CONFIG, WEB_PORT, WEB_HOST,
                    is_root, has_sudo, is_wsl, is_lxc, is_docker, distro, python_version)
 
@@ -114,7 +114,7 @@ def check_fonts():
 
 
 def check_repo():
-    needed = [MAIN, MANIFEST, UPDATE, MAINTENANCE / "Lab", WHATSAPP_BUSINESS, INQUIRIES, INVOICER, WEB_UI_UI / "Home.html"]
+    needed = [MAIN, MANIFEST, UPDATE, MAINTENANCE / "Lab", WHATSAPP_BUSINESS, WA_BRIDGE, INQUIRIES, INVOICER, WEB_UI_UI / "Home.html"]
     missing = [str(p.relative_to(ROOT)) for p in needed if not p.is_file()]
     if missing:
         add("FAIL", "Missing files: " + ", ".join(missing), f"git -C {ROOT} checkout -- " + " ".join(missing))
@@ -277,6 +277,103 @@ def check_wsl():
 def check_exposure():
     if WEB_HOST not in ("127.0.0.1", "localhost"):
         add("WARN", f"Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
+
+
+def free_port():
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def wait_port(port, seconds=8):
+    import socket
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+            return True
+        except OSError:
+            time.sleep(0.2)
+    return False
+
+
+def post_signed(url, body, header, value):
+    req = urllib.request.Request(url, data=body, headers={header: value, "Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (OSError, ValueError):
+        return None
+
+
+def check_pipeline():
+    import hashlib
+    import hmac
+    import json
+    import tempfile
+    try:
+        import yaml
+    except ImportError:
+        add("WARN", "Message save test skipped, yaml module not available", "run Lab verify, it uses .venv")
+        return
+    tmp = Path(tempfile.mkdtemp(prefix="gere-verify-"))
+    procs = []
+    try:
+        (tmp / "User").mkdir()
+        (tmp / "Drive").mkdir()
+        cloud_port, bridge_port = free_port(), free_port()
+        cfg = {"whatsapp": {
+            "cloud_api": {"enabled": True, "host": "127.0.0.1", "port": cloud_port, "path": "/webhook", "verify_token": "vt",
+                          "app_secret": "test-secret", "access_token": "x", "phone_number_id": "1"},
+            "bridge": {"enabled": True, "host": "127.0.0.1", "port": bridge_port, "path": "/waha", "hmac_key": "test-key", "session": "default"}}}
+        (tmp / "User" / "Web-Config.yml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("WHATSAPP_")}
+        env.update({"GERE_USER_DIR": str(tmp / "User"), "GERE_DRIVE_DIR": str(tmp / "Drive")})
+        for script in (WHATSAPP_BUSINESS, WA_BRIDGE):
+            procs.append(subprocess.Popen([sys.executable, str(script)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        ts = int(time.time())
+        cloud_body = json.dumps({"object": "whatsapp_business_account", "entry": [{"changes": [{"value": {
+            "metadata": {"phone_number_id": "1"},
+            "messages": [{"from": "34000000001", "id": "verify-cloud-1", "timestamp": str(ts), "type": "text", "text": {"body": "verify test"}}]}}]}]}).encode()
+        bridge_body = json.dumps({"event": "message", "session": "default", "payload": {
+            "id": "verify-bridge-1", "from": "34000000002@c.us", "fromMe": False, "body": "verify test", "timestamp": ts, "type": "chat"}}).encode()
+        tests = (
+            ("Cloud API webhook", cloud_port, "/webhook", cloud_body, "X-Hub-Signature-256",
+             "sha256=" + hmac.new(b"test-secret", cloud_body, hashlib.sha256).hexdigest(), "verify-cloud-1"),
+            ("Bridge receiver", bridge_port, "/waha", bridge_body, "X-Webhook-Hmac",
+             hmac.new(b"test-key", bridge_body, hashlib.sha512).hexdigest(), "verify-bridge-1"),
+        )
+        for name, port, path, body, header, good, msg_id in tests:
+            if not wait_port(port):
+                add("FAIL", f"{name} did not start in the test run", f"python3 {WHATSAPP_BUSINESS if port == cloud_port else WA_BRIDGE}")
+                continue
+            url = f"http://127.0.0.1:{port}{path}"
+            if post_signed(url, body, header, "bad") != 403:
+                add("FAIL", f"{name} accepted a message with a wrong signature")
+                continue
+            code = post_signed(url, body, header, good)
+            saved = any(msg_id in f.read_text(encoding="utf-8") for f in (tmp / "Drive" / "Messeges").glob("*.jsonl"))
+            if code == 200 and saved:
+                add("OK", f"{name} saves a signed test message")
+            else:
+                add("FAIL", f"{name} did not save a signed test message (HTTP {code}, saved: {saved})", "run the receiver by hand and read its output")
+    finally:
+        for proc in procs:
+            proc.terminate()
+        for proc in procs:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+FULL_CHECKS.append(check_pipeline)
 
 
 def write_log():
