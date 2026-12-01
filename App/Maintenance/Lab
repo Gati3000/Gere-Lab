@@ -51,6 +51,7 @@ is_running() {
 lab_start() {
     if is_running; then
         echo "Gere-Lab już działa (PID $(cat "$PID_FILE"))."
+        echo "Go to http://localhost:${GERE_WEB_PORT:-8080}"
         return 0
     fi
     if [[ ! -f "$MAIN_PY" ]]; then
@@ -62,6 +63,7 @@ lab_start() {
     sleep 1
     if is_running; then
         echo "Uruchomiono Gere-Lab (PID $(cat "$PID_FILE"))."
+        echo "Go to http://localhost:${GERE_WEB_PORT:-8080}"
     else
         rm -f "$PID_FILE"
         echo "Program zakończył się zaraz po starcie. Log: $LOG_FILE" >&2
