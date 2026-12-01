@@ -274,6 +274,22 @@ def check_wsl():
             add("INFO", "WSL networking mode: " + mode)
 
 
+def check_timezone():
+    name = time.strftime("%Z") or "?"
+    if name == "UTC":
+        add("WARN", "Time zone is UTC, message days and retention follow it", "set the container time zone, e.g. timedatectl set-timezone Europe/Madrid (Docker: TZ variable)")
+    else:
+        add("OK", "Time zone " + name)
+
+
+def check_timezone():
+    name = time.strftime("%Z") or "?"
+    if name == "UTC":
+        add("WARN", "Time zone is UTC, message days and retention follow it", "set the container time zone, e.g. timedatectl set-timezone Europe/Madrid (Docker: TZ variable)")
+    else:
+        add("OK", "Time zone " + name)
+
+
 def check_exposure():
     if WEB_HOST not in ("127.0.0.1", "localhost"):
         add("WARN", f"Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
@@ -357,7 +373,7 @@ def check_pipeline():
                 add("FAIL", f"{name} accepted a message with a wrong signature")
                 continue
             code = post_signed(url, body, header, good)
-            saved = any(msg_id in f.read_text(encoding="utf-8") for f in (tmp / "Drive" / "Messeges").glob("*.jsonl"))
+            saved = any(msg_id in f.read_text(encoding="utf-8") for f in (tmp / "Drive" / "Messages").glob("*.jsonl"))
             if code == 200 and saved:
                 add("OK", f"{name} saves a signed test message")
             else:
@@ -394,7 +410,7 @@ def main():
         return 2
     add("INFO", "Mode: " + ("quick" if QUICK else "full"))
     for check in (check_environment, check_wsl, check_packages, check_venv, check_fonts, check_libcrypt, check_repo, check_lab_command,
-                  check_config, check_dirs, check_crlf, check_running, check_exposure, *([] if QUICK else FULL_CHECKS)):
+                  check_config, check_dirs, check_crlf, check_running, check_exposure, check_timezone, *([] if QUICK else FULL_CHECKS)):
         try:
             check()
         except Exception as e:

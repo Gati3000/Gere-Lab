@@ -14,7 +14,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from WhatsApp.WA_Extractor import extract
 from Paths import DRIVE_MESSAGES
+from Messages import retention_days
 
+SEEN = {}
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 CONFIG = ROOT / "User" / "Config.yml"
@@ -89,7 +91,8 @@ def open_db(path):
 
 
 def read_inbox(inbox, settle_seconds=2):
-    inbox.mkdir(parents=True, exist_ok=True)
+    if not inbox.is_dir():
+        return []
     found = []
     for path in sorted(inbox.glob("*.txt")):
         try:
@@ -108,16 +111,22 @@ def read_inbox(inbox, settle_seconds=2):
     return found
 
 
-def read_drive_messages():
+def read_drive_messages(seen):
     found = []
+    keys = {}
     if not DRIVE_MESSAGES.is_dir():
-        return found
+        return found, keys
     for path in sorted(DRIVE_MESSAGES.glob("*.jsonl")):
         try:
+            stat = path.stat()
+            key = (stat.st_mtime_ns, stat.st_size)
+            if seen.get(path.name) == key:
+                continue
             lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError) as exc:
             log.warning("Nie można odczytać %s: %s", path.name, exc)
             continue
+        keys[path.name] = key
         for line in lines:
             try:
                 m = json.loads(line)
@@ -130,7 +139,7 @@ def read_drive_messages():
                 continue
             if text or photos:
                 found.append((f"{sender}__{msg_id}.txt", sender, text, when.isoformat(timespec="seconds"), photos))
-    return found
+    return found, keys
 
 
 def open_inquiry(conn, contact, received_at, window_minutes):
@@ -147,7 +156,12 @@ def open_inquiry(conn, contact, received_at, window_minutes):
 
 def run_once(cfg, conn):
     new = 0
-    for source_id, contact, text, received_at, photos in read_inbox(cfg["inbox_dir"]) + read_drive_messages():
+    days = retention_days()
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds") if days else None
+    drive, keys = read_drive_messages(SEEN)
+    for source_id, contact, text, received_at, photos in read_inbox(cfg["inbox_dir"]) + drive:
+        if cutoff and received_at < cutoff:
+            continue
         cur = conn.execute(
             "INSERT OR IGNORE INTO messages (source_id, contact, text, photos, received_at, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -155,7 +169,11 @@ def run_once(cfg, conn):
         new += cur.rowcount
         if cur.rowcount:
             log.info("Nowa wiadomość: %s", source_id)
+    if cutoff:
+        conn.execute("DELETE FROM messages WHERE received_at < ?", (cutoff,))
+        conn.execute("DELETE FROM inquiries WHERE last_message_at < ?", (cutoff,))
     conn.commit()
+    SEEN.update(keys)
 
     pending = conn.execute(
         "SELECT id, contact, received_at FROM messages WHERE inquiry_id IS NULL "
@@ -204,8 +222,12 @@ def run_loop():
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
-    cfg = load_config()
-    conn = open_db(cfg["db_path"])
+    try:
+        cfg = load_config()
+        conn = open_db(cfg["db_path"])
+    except Exception:
+        log.exception("Błąd startu")
+        raise SystemExit(1)
     log.info("Start. Inbox: %s, interwał: %ss", cfg["inbox_dir"], cfg["interval_seconds"])
     while not stop.is_set():
         try:

@@ -27,7 +27,7 @@ if not (DRIVE / ".git").is_dir():
     DRIVE = ROOT / "Database"
 if os.environ.get("GERE_DRIVE_DIR"):
     DRIVE = Path(os.environ["GERE_DRIVE_DIR"])
-DRIVE_MESSAGES = DRIVE / "Messeges"
+DRIVE_MESSAGES = DRIVE / "Messages"
 DRIVE_PHOTOS = DRIVE_MESSAGES / "Photos"
 DRIVE_CLIENTS = DRIVE / "Clients"
 DRIVE_PARTS = DRIVE / "Parts"

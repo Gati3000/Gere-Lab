@@ -44,6 +44,21 @@ venv_python() {
     echo "$py"
 }
 
+lab_url() {
+    local out host port
+    out="$(APP="$APP_DIR" "$(venv_python)" -c 'import os, sys; sys.path.insert(0, os.environ["APP"]); import Paths; print(Paths.WEB_HOST, Paths.WEB_PORT)' 2>/dev/null)"
+    host="${out% *}"
+    port="${out#* }"
+    [[ -n "$port" ]] || port="${GERE_WEB_PORT:-8080}"
+    if [[ "$host" == "0.0.0.0" ]]; then
+        host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    fi
+    if [[ -z "$host" || "$host" == "127.0.0.1" ]]; then
+        host="localhost"
+    fi
+    echo "http://$host:$port"
+}
+
 is_running() {
     [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
 }
@@ -51,7 +66,7 @@ is_running() {
 lab_start() {
     if is_running; then
         echo "Gere-Lab już działa (PID $(cat "$PID_FILE"))."
-        echo "Go to http://localhost:${GERE_WEB_PORT:-8080}"
+        echo "Go to $(lab_url)"
         return 0
     fi
     if [[ ! -f "$MAIN_PY" ]]; then
@@ -63,7 +78,7 @@ lab_start() {
     sleep 1
     if is_running; then
         echo "Uruchomiono Gere-Lab (PID $(cat "$PID_FILE"))."
-        echo "Go to http://localhost:${GERE_WEB_PORT:-8080}"
+        echo "Go to $(lab_url)"
     else
         rm -f "$PID_FILE"
         echo "Program zakończył się zaraz po starcie. Log: $LOG_FILE" >&2
@@ -262,7 +277,7 @@ backup_database() {
         cp -a --backup=numbered "$REPO_DIR"/User/*.yml "$dest/User/" || return 1
     fi
     if [[ -d "$DRIVE_DIR/.git" ]]; then
-        for name in Messeges Parts Invoices Clients; do
+        for name in Messages Parts Invoices Clients; do
             [[ -d "$DRIVE_DIR/$name" ]] && { merge_tree "$DRIVE_DIR/$name" "$dest/$name" || return 1; }
         done
         for src in "$DRIVE_DIR"/App/[0-9][0-9][0-9][0-9][0-9][0-9]; do

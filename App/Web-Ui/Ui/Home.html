@@ -77,6 +77,7 @@ let statusDown = false;
 let rejectId = null;
 
 const $ = id => document.getElementById(id);
+function localTime(value, withYear) { const d = new Date(value); if (!value || isNaN(d)) return String(value || ""); const p = n => String(n).padStart(2, "0"); return (withYear ? d.getFullYear() + "-" : "") + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function money(value, currency) { return value + " " + (currency || "EUR"); }
 
@@ -98,7 +99,7 @@ function renderInvoices() {
   INVOICES.forEach(inv => {
     const card = el("div","card"), dl = el("dl");
     const ref = el("div","ref");
-    ref.append(el("span","",inv.id), el("span","",String(inv.created || "").slice(0, 16).replace("T", " ")));
+    ref.append(el("span","",inv.id), el("span","",localTime(inv.created, true)));
     const lines = (inv.items || []).map(i => i.qty + " × " + i.name + " — " + money(i.price, inv.currency));
     [["invoiceClient", inv.client_name || inv.contact || "-"],
      ["invoiceItems", lines.join("\n")],
@@ -158,7 +159,7 @@ async function loadMessages() {
     const data = await r.json();
     const next = (data.messages || []).map(m => ({
       from: m.from || "",
-      time: String(m.time || "").slice(5, 16).replace("T", " "),
+      time: localTime(m.time),
       text: m.text || ""
     }));
     const sig = JSON.stringify(next);
@@ -181,7 +182,7 @@ function renderStatus() {
     const c = (STATUS.channels || {})[k];
     if (!c || !c.enabled) return;
     any = true;
-    const last = c.last ? String(c.last).slice(5, 16).replace("T", " ") : Common.t("statusNoMsg");
+    const last = c.last ? localTime(c.last) : Common.t("statusNoMsg");
     const state = Common.t(c.listening ? "statusRunning" : "statusDown");
     const line = names[k] + ": " + state + " · " + Common.t("statusLast") + ": " + last;
     box.append(el("div","st " + (c.listening ? "ok" : "bad"),line));

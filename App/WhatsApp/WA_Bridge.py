@@ -2,7 +2,7 @@
 
 WAHA wysyła każdą przychodzącą wiadomość (event "message") na ten serwer.
 Wiadomość trafia przez save_message() do tego samego miejsca co z Cloud API:
-dzienny plik YYYY-MM-DD.jsonl w Gere-Drive/Messeges (albo Database/Messeges,
+dzienny plik YYYY-MM-DD.jsonl w Gere-Drive/Messages (albo Database/Messages,
 gdy Gere-Drive nie jest pobrany) - to miejsce wyznacza Paths.py.
 
 Ustawienia: User/Web-Config.yml -> whatsapp.bridge (hmac_key, host, port, path, session).

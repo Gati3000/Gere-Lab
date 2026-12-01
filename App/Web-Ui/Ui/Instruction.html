@@ -341,7 +341,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p><b>Po co:</b> żeby baza wiadomości nie rosła bez końca, a Home pokazywał tylko świeże sprawy.</p>
       <ul>
         <li><code>0</code> - zawsze, nic nie jest usuwane (wartość domyślna).</li>
-        <li>Liczba większa niż 0 - starsze pliki wiadomości są <b>trwale kasowane</b> z folderu Gere-Drive/Messeges. Dzieje się to przy zapisaniu ustawień.</li>
+        <li>Liczba większa niż 0 - starsze pliki wiadomości są <b>trwale kasowane</b> z folderu Gere-Drive/Messages. Dzieje się to przy zapisaniu ustawień.</li>
       </ul>
       <p class="warn">Przy zmianie na wartość większą niż 0 panel prosi o potwierdzenie, bo usuniętych plików nie da się odzyskać. Wpisuj tylko całe liczby.</p>
       <p class="meta">Dni liczone są kalendarzowo (czasem kontenera): <code>1</code> = tylko dzisiejsze, <code>7</code> = dzisiaj i 6 poprzednich dni. Retencja usuwa tylko pliki wiadomości, nie czyści bazy zapytań <code>Database/gere.db</code>. Home pokazuje maksymalnie 200 najnowszych wiadomości.</p>
@@ -351,7 +351,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p><b>Why:</b> so the message store does not grow forever and Home only shows recent matters.</p>
       <ul>
         <li><code>0</code> - always, nothing is deleted (the default).</li>
-        <li>A number greater than 0 - older message files are <b>permanently deleted</b> from the Gere-Drive/Messeges folder. This happens when you save the settings.</li>
+        <li>A number greater than 0 - older message files are <b>permanently deleted</b> from the Gere-Drive/Messages folder. This happens when you save the settings.</li>
       </ul>
       <p class="warn">When you change it to a value above 0 the panel asks for confirmation, because deleted files cannot be recovered. Enter whole numbers only.</p>
       <p class="meta">Days are counted as calendar days (container clock): <code>1</code> = today only, <code>7</code> = today and the previous 6 days. Retention deletes message files only, it does not clear the inquiries database <code>Database/gere.db</code>. Home shows at most the 200 newest messages.</p>
@@ -361,7 +361,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
       <p><b>Para qué:</b> para que el almacén de mensajes no crezca sin límite y Home muestre solo lo reciente.</p>
       <ul>
         <li><code>0</code> - siempre, no se borra nada (valor por defecto).</li>
-        <li>Un número mayor que 0 - los archivos de mensajes más antiguos se <b>borran de forma permanente</b> de la carpeta Gere-Drive/Messeges. Ocurre al guardar los ajustes.</li>
+        <li>Un número mayor que 0 - los archivos de mensajes más antiguos se <b>borran de forma permanente</b> de la carpeta Gere-Drive/Messages. Ocurre al guardar los ajustes.</li>
       </ul>
       <p class="warn">Al cambiar a un valor mayor que 0 el panel pide confirmación, porque los archivos borrados no se pueden recuperar. Escribe solo números enteros.</p>
       <p class="meta">Los días se cuentan como días naturales (reloj del contenedor): <code>1</code> = solo hoy, <code>7</code> = hoy y los 6 días anteriores. La retención borra solo los archivos de mensajes, no limpia la base de consultas <code>Database/gere.db</code>. Home muestra como máximo los 200 mensajes más recientes.</p>
@@ -481,7 +481,7 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
 <script src="../Bin/Common.js"></script>
 <script>
 function fallback() {
-  document.querySelectorAll(".body").forEach(b => {
+  document.querySelectorAll(".body, summary, h3.grp").forEach(b => {
     const parts = [...b.children].filter(c => c.dataset.l);
     const has = parts.some(c => c.dataset.l === document.documentElement.lang);
     parts.forEach(c => c.classList.toggle("fb", !has));

@@ -93,6 +93,13 @@ def ok(text="Done"):
     print("  " + GREEN + text + RESET)
 
 
+def box(text):
+    line = "─" * (len(text) + 2)
+    print(f"  {WHITE}┌{line}┐")
+    print(f"  │ {text} │")
+    print(f"  └{line}┘{RESET}")
+
+
 def fail(msg):
     print(f"  {RED}Failed{RESET}\n  {msg}")
     return False
@@ -116,9 +123,8 @@ def check_packages():
             missing.append("python3-yaml")
         return missing
 
-    missing = spinner("Checking packages", work)
+    missing = spinner("Downloading dependencies", work)
     if not missing:
-        ok("Everything is installed")
         return True
 
     def install():
@@ -282,11 +288,12 @@ def main():
         return 0
     if not check_packages() or not setup_drive():
         return 1
-    for d in ("Messeges", "Parts"):
+    for d in ("Messages", "Parts"):
         (REPO / "Database" / d).mkdir(parents=True, exist_ok=True)
     set_prompt()
     if not register_lab():
         return 1
+    ok("Everything is installed")
     update = REPO / "App" / "Maintenance" / "Update.py"
     if subprocess.run([sys.executable, str(update)]).returncode != 0:
         print(f"  {RED}Update.py failed. Fix the error above and run Launcher again.{RESET}")
@@ -301,8 +308,9 @@ def main():
             print("  " + line)
         print(f"  {WHITE}Details: Lab verify{RESET}\n")
         return 0
-    print(f"\n  {GREEN}Gere Lab is set up.{RESET}")
-    print(f"  {WHITE}Run program with command Lab start{RESET}\n")
+    print(f"\n  {GREEN}Everything is set up and up to date{RESET}\n")
+    box("Start program by typing Lab start")
+    print()
     return 0
 
 

@@ -47,6 +47,11 @@ def whatsapp_snapshot(cfg):
     return json.dumps({s: v for s, v in saved.items() if v}, sort_keys=True)
 
 
+def services_view(cfg):
+    services = cfg.get("services") if isinstance(cfg.get("services"), dict) else {}
+    return {"flaresolverr_url": str(services.get("flaresolverr_url") or "")}
+
+
 def whatsapp_view(cfg):
     saved = cfg.get("whatsapp") if isinstance(cfg.get("whatsapp"), dict) else {}
     out = {}
@@ -247,6 +252,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         parts = [p for p in path.split("/") if p and p not in (".", "..")]
         if not parts or parts[0] not in ROUTES:
             return str(WEB_UI_UI / "__not_found__")
+        if parts[0] == "Bin" and parts[1:] != ["Common.js"]:
+            return str(WEB_UI_UI / "__not_found__")
         return str(ROUTES[parts[0]].joinpath(*parts[1:]))
 
     def list_directory(self, path):
@@ -270,7 +277,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if urllib.parse.urlparse(self.path).path == "/api/config":
             try:
                 cfg = read_config()
-                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}})
+                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg)})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
         if urllib.parse.urlparse(self.path).path == "/api/status":
@@ -348,6 +355,15 @@ class H(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(cfg.get("invoices"), dict):
                     cfg["invoices"] = {}
                 cfg["invoices"]["delay_minutes"] = minutes
+            services = data.get("services")
+            if isinstance(services, dict) and "flaresolverr_url" in services:
+                url = str(services["flaresolverr_url"]).strip()
+                parsed = urllib.parse.urlparse(url)
+                if url and (len(url) > 200 or parsed.scheme not in ("http", "https") or not parsed.netloc or " " in url):
+                    raise ValueError("flaresolverr_url invalid")
+                if not isinstance(cfg.get("services"), dict):
+                    cfg["services"] = {}
+                cfg["services"]["flaresolverr_url"] = url
         except (ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError):
             return self.send_error(400)
         try:
@@ -355,7 +371,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         except OSError:
             return self.send_error(500, "Config write failed")
         removed = prune(retention_days(cfg))
-        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
+        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "restart": restart, "missing": whatsapp_missing(cfg)})
 
     def save_link(self, data):
         try:

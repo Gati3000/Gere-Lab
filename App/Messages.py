@@ -1,4 +1,5 @@
-"""Dzienne pliki wiadomości w Gere-Drive/Messeges (YYYY-MM-DD.jsonl, jeden JSON na linię)."""
+"""Dzienne pliki wiadomości w Gere-Drive/Messages (YYYY-MM-DD.jsonl, jeden JSON na linię)."""
+import fcntl
 import json
 import os
 import re
@@ -65,7 +66,7 @@ def prune(days=None):
 
 def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=None, channel=None):
     """Dopisuje wiadomość do pliku z jej dnia. Zwraca 1 = zapisano, 0 = duplikat."""
-    when = datetime.fromtimestamp(sent_at) if sent_at else datetime.now()
+    when = (datetime.fromtimestamp(sent_at) if sent_at else datetime.now()).astimezone()
     path = DRIVE_MESSAGES / f"{when:%Y-%m-%d}.jsonl"
     record = {"id": msg_id, "from": sender,
               "time": when.isoformat(timespec="seconds"), "text": text}
@@ -78,14 +79,15 @@ def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=
     line = json.dumps(record, ensure_ascii=False)
     with LOCK:
         DRIVE_MESSAGES.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            for old in path.read_text(encoding="utf-8").splitlines():
+        with path.open("a+", encoding="utf-8") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.seek(0)
+            for old in f.read().splitlines():
                 try:
                     if json.loads(old).get("id") == msg_id:
                         return 0
                 except (ValueError, AttributeError):
                     continue
-        with path.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
             f.flush()
             os.fsync(f.fileno())

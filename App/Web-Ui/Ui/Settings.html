@@ -73,12 +73,12 @@
         </div>
         <div class="testrow"><button class="btn" type="button" data-test="provider" data-i18n="waTest"></button><span class="note" data-result="provider"></span></div>
       </div>
-      <h3 class="sectiontitle">Wiadomości</h3>
+      <h3 class="sectiontitle" data-i18n="msgTitle"></h3>
       <div class="block">
-        <div class="blockhead"><h3>Messeges retention</h3></div>
-        <p>Ile dni wiadomości mają być wyświetlane i przechowywane. 0 = zawsze, nic nie jest usuwane. Wartość większa niż 0 trwale kasuje starsze pliki z Gere-Drive/Messeges.</p>
+        <div class="blockhead"><h3 data-i18n="retTitle"></h3></div>
+        <p data-i18n="retHint"></p>
         <div class="fields">
-        <label><span>Retention (dni)</span><input id="retentionDays" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+        <label><span data-i18n="retLabel"></span><input id="retentionDays" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
         </div>
       </div>
       <h3 class="sectiontitle" data-i18n="invTitle"></h3>
@@ -87,6 +87,14 @@
         <p data-i18n="invDelayHint"></p>
         <div class="fields">
         <label><span data-i18n="invDelayLabel"></span><input id="delayMinutes" type="text" inputmode="numeric" autocomplete="off" placeholder="5"></label>
+        </div>
+      </div>
+      <h3 class="sectiontitle" data-i18n="svcTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="flareTitle"></h3></div>
+        <p data-i18n="flareHint"></p>
+        <div class="fields">
+        <label><span data-i18n="flareLabel"></span><input id="flareUrl" type="text" autocomplete="off" placeholder="http://192.168.1.50:8191"></label>
         </div>
       </div>
     </div>
@@ -111,6 +119,7 @@ const note = document.getElementById("saveNote");
 const split = el => el.dataset.k.split(".");
 const retentionBox = document.getElementById("retentionDays");
 const delayBox = document.getElementById("delayMinutes");
+const flareBox = document.getElementById("flareUrl");
 const restartModal = document.getElementById("restartModal");
 let savedDays = 0;
 function fill(data) {
@@ -119,6 +128,7 @@ function fill(data) {
   retentionBox.value = days ?? 0;
   savedDays = Number(days) || 0;
   delayBox.value = ((data && data.invoices) || {}).delay_minutes ?? 5;
+  flareBox.value = ((data && data.services) || {}).flaresolverr_url ?? "";
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
     if (el.type === "checkbox") el.checked = v === true;
@@ -131,7 +141,7 @@ function collect() {
     const [s, k] = split(el);
     (out[s] = out[s] || {})[k] = el.type === "checkbox" ? el.checked : el.value.trim();
   });
-  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() } };
+  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() } };
 }
 async function load() {
   try {
@@ -142,10 +152,11 @@ async function load() {
 }
 document.getElementById("saveBtn").onclick = async () => {
   const raw = retentionBox.value.trim();
-  if (!/^\d+$/.test(raw)) { note.textContent = "Retention: podaj liczbę dni (0 = bez usuwania)"; return; }
+  if (!/^\d+$/.test(raw)) { note.textContent = Common.t("retBad"); return; }
   if (!/^\d+$/.test(delayBox.value.trim()) || Number(delayBox.value) > 1440) { note.textContent = Common.t("invDelayBad"); return; }
+  if (flareBox.value.trim() && !/^https?:\/\/\S+$/.test(flareBox.value.trim())) { note.textContent = Common.t("flareBad"); return; }
   const days = parseInt(raw, 10);
-  if (days > 0 && days !== savedDays && !confirm("UWAGA: pliki wiadomości starsze niż " + days + " dni zostaną TRWALE usunięte z dysku (Gere-Drive/Messeges). Tego nie da się cofnąć. Kontynuować?")) return;
+  if (days > 0 && (savedDays === 0 || days < savedDays) && !confirm(Common.t("retWarn").replace("{days}", days))) return;
   try {
     const r = await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) });
     if (!r.ok) throw new Error(r.status);
