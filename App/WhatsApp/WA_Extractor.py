@@ -55,11 +55,18 @@ def _spaced_vins(upper):
     return found
 
 
+_GREETING = re.compile(
+    r"^(?:(?:cze[sś][cć]|dzie[nń]\s+dobry|dobry\s+wiecz[oó]r|witam(?:\s+serdecznie)?|hej|hello|hi|hey|hola|"
+    r"buenos\s+d[ií]as|buenas(?:\s+(?:tardes|noches|d[ií]as))?)(?![\w-])(?:\s-\s|[\s,.!:;])*)+",
+    re.IGNORECASE,
+)
+
+
 def _clean_request(text, vin):
     if vin:
         pattern = r"(?:\bvin\b\s*[:=\-]?\s*)?" + r"[ \-.]{0,2}".join(re.escape(c) for c in vin)
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
-    text = " ".join(text.split())
+    text = _GREETING.sub("", " ".join(text.split()))
     return text.strip(" :;,.-")
 
 

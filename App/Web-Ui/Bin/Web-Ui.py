@@ -1,9 +1,9 @@
-import http.server, socketserver, sys, posixpath, urllib.parse, urllib.request, urllib.error, json, os, yaml, signal, socket
+import http.server, socketserver, sys, posixpath, urllib.parse, urllib.request, urllib.error, json, os, yaml, signal, socket, subprocess, threading, time, re, shlex
 from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
-from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT
+from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT, ROOT, MAINTENANCE, VERIFY, VENV, logs_dir
 from Messages import prune, read_messages, retention_days
 sys.path.insert(0, str(BIN))
 import Invoices
@@ -244,6 +244,112 @@ def channel_status(cfg):
     return out
 
 
+UPDATE_ARGS = {"Main": ["update"], "Beta": ["update", "-b"]}
+UPDATE_STEPS = (("Sprawdzam", 10), ("Znaleziono zmiany", 30), ("Uruchamiam Update.py", 60), ("Zaktualizowano do", 85))
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+VERIFY_TIMEOUT = 180
+GIT_TIMEOUT = 25
+UPDATE_STALE = 900
+
+
+def section(cfg, name):
+    value = cfg.get(name)
+    return value if isinstance(value, dict) else {}
+
+
+def logs_view(cfg):
+    raw = str(section(cfg, "logs").get("dir") or "")
+    return {"dir": raw, "effective": str(logs_dir(raw))}
+
+
+def lab_python():
+    python = VENV / "bin" / "python"
+    return str(python) if python.exists() else sys.executable
+
+
+def verify_work(job):
+    lines, code = [], 2
+    try:
+        r = subprocess.run([lab_python(), str(VERIFY)], capture_output=True, text=True, timeout=VERIFY_TIMEOUT, cwd=str(ROOT))
+        lines = [ANSI.sub("", line) for line in r.stdout.splitlines() if line.strip()]
+        code = r.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    logs = sorted(logs_dir().glob("Log_Verify_*.log"))
+    with JOBS_LOCK:
+        job.update(running=False, lines=lines[-200:], code=code, log=str(logs[-1]) if logs else "")
+
+
+def verify_start():
+    with JOBS_LOCK:
+        job = JOBS.get("test")
+        if job and job["running"]:
+            return False
+        job = JOBS["test"] = {"running": True, "lines": [], "code": None, "log": ""}
+    threading.Thread(target=verify_work, args=(job,), daemon=True).start()
+    return True
+
+
+def verify_status():
+    with JOBS_LOCK:
+        job = JOBS.get("test")
+        return dict(job) if job else {"running": False, "lines": [], "code": None, "log": ""}
+
+
+def git_out(*args):
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "git failed")
+    return r.stdout.strip()
+
+
+def update_check():
+    branch = git_out("rev-parse", "--abbrev-ref", "HEAD")
+    if not branch or branch == "HEAD" or branch not in UPDATE_ARGS:
+        return {"state": "unsupported", "branch": branch}
+    git_out("fetch", "--quiet", "origin", branch)
+    count = int(git_out("rev-list", "--count", "HEAD..origin/" + branch) or 0)
+    return {"state": "available" if count else "current", "branch": branch, "count": count}
+
+
+def update_status():
+    folder = logs_dir()
+    log, done = folder / "Log_Update.log", folder / "Log_Update.exit"
+    try:
+        if done.exists():
+            code = int(done.read_text(encoding="utf-8").strip() or 1)
+            tail = ANSI.sub("", log.read_text(encoding="utf-8", errors="replace")).splitlines()[-4:] if log.exists() else []
+            return {"state": "done" if code == 0 else "failed", "progress": 100 if code == 0 else 0, "tail": tail}
+        if log.exists() and time.time() - log.stat().st_mtime < UPDATE_STALE:
+            text = ANSI.sub("", log.read_text(encoding="utf-8", errors="replace"))
+            progress = 5
+            for marker, value in UPDATE_STEPS:
+                if marker in text:
+                    progress = value
+            return {"state": "running", "progress": progress}
+    except (OSError, ValueError):
+        pass
+    return {"state": "idle", "progress": 0}
+
+
+def update_start():
+    if update_status()["state"] == "running":
+        return "busy"
+    args = UPDATE_ARGS.get(git_out("rev-parse", "--abbrev-ref", "HEAD"))
+    if args is None:
+        return "unsupported"
+    folder = logs_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    log, done = folder / "Log_Update.log", folder / "Log_Update.exit"
+    done.unlink(missing_ok=True)
+    log.write_text("", encoding="utf-8")
+    command = shlex.quote(str(MAINTENANCE / "Lab")) + " " + " ".join(args) + " > " + shlex.quote(str(log)) + " 2>&1; echo $? > " + shlex.quote(str(done))
+    subprocess.Popen(["sh", "-c", command], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(ROOT), start_new_session=True)
+    return "started"
+
+
 class H(http.server.SimpleHTTPRequestHandler):
     timeout = 15
 
@@ -277,7 +383,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if urllib.parse.urlparse(self.path).path == "/api/config":
             try:
                 cfg = read_config()
-                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg)})
+                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "logs": logs_view(cfg)})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
         if urllib.parse.urlparse(self.path).path == "/api/status":
@@ -294,6 +400,15 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(200, bridge_qr(values))
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
+        if urllib.parse.urlparse(self.path).path == "/api/lab/test":
+            return self.send_json(200, verify_status())
+        if urllib.parse.urlparse(self.path).path == "/api/lab/update/status":
+            return self.send_json(200, update_status())
+        if urllib.parse.urlparse(self.path).path == "/api/lab/update":
+            try:
+                return self.send_json(200, update_check())
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+                return self.send_json(200, {"state": "error"})
         if urllib.parse.urlparse(self.path).path == "/api/messages":
             try:
                 return self.send_json(200, {"messages": read_messages(retention_days())})
@@ -355,6 +470,16 @@ class H(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(cfg.get("invoices"), dict):
                     cfg["invoices"] = {}
                 cfg["invoices"]["delay_minutes"] = minutes
+            logs = data.get("logs")
+            if isinstance(logs, dict) and "dir" in logs:
+                value = str(logs["dir"]).strip()
+                if len(value) > 300 or "\x00" in value:
+                    raise ValueError("logs dir")
+                try:
+                    logs_dir(value).mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    raise ValueError("logs dir not writable")
+                cfg["logs"] = {**section(cfg, "logs"), "dir": value}
             services = data.get("services")
             if isinstance(services, dict) and "flaresolverr_url" in services:
                 url = str(services["flaresolverr_url"]).strip()
@@ -371,7 +496,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         except OSError:
             return self.send_error(500, "Config write failed")
         removed = prune(retention_days(cfg))
-        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "restart": restart, "missing": whatsapp_missing(cfg)})
+        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "logs": logs_view(cfg), "restart": restart, "missing": whatsapp_missing(cfg)})
 
     def save_link(self, data):
         try:
@@ -433,16 +558,35 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self.send_error(503, "Restart failed")
         self.send_json(200, {"ok": True})
 
+    def lab_test_start(self):
+        started = verify_start()
+        self.send_json(202 if started else 409, {"ok": started})
+
+    def lab_update_start(self):
+        try:
+            result = update_start()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            return self.send_error(500, "Update failed to start")
+        if result == "busy":
+            return self.send_error(409, "Update already running")
+        if result == "unsupported":
+            return self.send_error(400, "Branch not supported")
+        self.send_json(202, {"ok": True})
+
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
         route = invoice_route(path)
-        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart") and route is None:
+        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart", "/api/lab/test", "/api/lab/update") and route is None:
             return self.send_error(404, "Not found")
         data = self.read_json()
         if data is None:
             return
         if path == "/api/restart":
             return self.restart_webhook()
+        if path == "/api/lab/test":
+            return self.lab_test_start()
+        if path == "/api/lab/update":
+            return self.lab_update_start()
         if path == "/api/invoices":
             return self.create_invoice(data)
         if route is not None:

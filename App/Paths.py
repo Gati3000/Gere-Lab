@@ -40,7 +40,22 @@ WA_BRIDGE = WHATSAPP / "WA_Bridge.py"
 INQUIRIES = APP / "Bin" / "Inquiries.py"
 INVOICER = APP / "Bin" / "Invoicer.py"
 
-LOGS = USER / "Logs"
+def logs_dir(value=None):
+    if value is None:
+        try:
+            import yaml
+            cfg = yaml.safe_load(WEB_CONFIG.read_text(encoding="utf-8")) or {}
+            value = (cfg.get("logs") or {}).get("dir")
+        except Exception:
+            value = None
+    value = str(value or "").strip()
+    if not value:
+        return USER / "Logs"
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else ROOT / path
+
+
+LOGS = logs_dir()
 VERIFY = MAINTENANCE / "Verify_Lab.py"
 VENV = ROOT / VENV_NAME
 FONTS = APP / "Fonts"

@@ -97,6 +97,28 @@
         <label><span data-i18n="flareLabel"></span><input id="flareUrl" type="text" autocomplete="off" placeholder="http://192.168.1.50:8191"></label>
         </div>
       </div>
+      <h3 class="sectiontitle" data-i18n="logsTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="logsTitle"></h3></div>
+        <p data-i18n="logsHint"></p>
+        <div class="fields">
+        <label><span data-i18n="logsPath"></span><input id="logsDir" type="text" autocomplete="off" placeholder="User/Logs"></label>
+        </div>
+        <p id="logsEff"></p>
+      </div>
+      <h3 class="sectiontitle" data-i18n="jobsTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="updTitle"></h3></div>
+        <p data-i18n="updHint"></p>
+        <div class="testrow"><button class="btn" id="updBtn" type="button" data-i18n="updCheck"></button><button class="btn primary" id="updApply" type="button" data-i18n="updApply" hidden></button><span class="note" id="updNote"></span></div>
+        <div class="progress" id="updBar" hidden><div id="updFill"></div></div>
+      </div>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="labTitle"></h3></div>
+        <p data-i18n="labHint"></p>
+        <div class="testrow"><button class="btn" id="labBtn" type="button" data-i18n="labRun"></button><span class="note" id="labNote"></span></div>
+        <pre class="logbox" id="labOut" hidden></pre>
+      </div>
     </div>
   </section>
 </main>
@@ -120,6 +142,7 @@ const split = el => el.dataset.k.split(".");
 const retentionBox = document.getElementById("retentionDays");
 const delayBox = document.getElementById("delayMinutes");
 const flareBox = document.getElementById("flareUrl");
+const logsBox = document.getElementById("logsDir");
 const restartModal = document.getElementById("restartModal");
 let savedDays = 0;
 function fill(data) {
@@ -129,6 +152,8 @@ function fill(data) {
   savedDays = Number(days) || 0;
   delayBox.value = ((data && data.invoices) || {}).delay_minutes ?? 5;
   flareBox.value = ((data && data.services) || {}).flaresolverr_url ?? "";
+  logsBox.value = ((data && data.logs) || {}).dir ?? "";
+  document.getElementById("logsEff").textContent = Common.t("logsNow") + " " + (((data && data.logs) || {}).effective || "");
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
     if (el.type === "checkbox") el.checked = v === true;
@@ -141,7 +166,7 @@ function collect() {
     const [s, k] = split(el);
     (out[s] = out[s] || {})[k] = el.type === "checkbox" ? el.checked : el.value.trim();
   });
-  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() } };
+  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() } };
 }
 async function load() {
   try {
@@ -202,6 +227,86 @@ async function showQr() {
   } catch (e) { img.hidden = true; note.textContent = Common.t("waTestFail"); console.error("qr failed:", e); }
 }
 document.getElementById("qrBtn").onclick = showQr;
+const jsonPost = { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
+const updBtn = document.getElementById("updBtn"), updApply = document.getElementById("updApply"), updNote = document.getElementById("updNote");
+const updBar = document.getElementById("updBar"), updFill = document.getElementById("updFill");
+let updTimer = null;
+function updBusy(on) { updBtn.disabled = on; updApply.disabled = on; }
+async function updPoll() {
+  clearTimeout(updTimer);
+  let d = null;
+  try {
+    const r = await fetch("/api/lab/update/status", { cache: "no-store" });
+    if (r.ok) d = await r.json();
+  } catch (e) { console.error("update status failed:", e); }
+  if (!d) { updNote.textContent = Common.t("updRestarting"); updTimer = setTimeout(updPoll, 2000); return; }
+  updFill.style.width = d.progress + "%";
+  if (d.state === "running") { updNote.textContent = Common.t("updRunning"); updTimer = setTimeout(updPoll, 2000); return; }
+  updBusy(false);
+  if (d.state === "done") { updNote.textContent = Common.t("updDone"); updApply.hidden = true; setTimeout(() => location.reload(), 2500); return; }
+  if (d.state === "failed") { updNote.textContent = Common.t("updFailed") + " " + (d.tail || []).join(" | "); return; }
+  updBar.hidden = true;
+}
+updBtn.onclick = async () => {
+  updNote.textContent = Common.t("updChecking");
+  updApply.hidden = true;
+  updBusy(true);
+  try {
+    const r = await fetch("/api/lab/update", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (d.state === "available") { updNote.textContent = Common.t("updAvailable") + " (" + d.branch + ", " + d.count + ")"; updApply.hidden = false; }
+    else if (d.state === "current") updNote.textContent = Common.t("updCurrent");
+    else if (d.state === "unsupported") updNote.textContent = Common.t("updUnsupported") + " " + (d.branch || "");
+    else updNote.textContent = Common.t("updError");
+  } catch (e) { updNote.textContent = Common.t("updError"); console.error("update check failed:", e); }
+  updBusy(false);
+};
+updApply.onclick = async () => {
+  if (!confirm(Common.t("updConfirm"))) return;
+  updBusy(true);
+  updBar.hidden = false;
+  updFill.style.width = "5%";
+  updNote.textContent = Common.t("updRunning");
+  try {
+    const r = await fetch("/api/lab/update", jsonPost);
+    if (!r.ok) throw new Error(r.status);
+    updTimer = setTimeout(updPoll, 1500);
+  } catch (e) { updBusy(false); updBar.hidden = true; updNote.textContent = Common.t("updError"); console.error("update start failed:", e); }
+};
+const labBtn = document.getElementById("labBtn"), labNote = document.getElementById("labNote"), labOut = document.getElementById("labOut");
+let labTimer = null;
+async function labPoll() {
+  clearTimeout(labTimer);
+  try {
+    const r = await fetch("/api/lab/test", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (d.running) { labTimer = setTimeout(labPoll, 1500); return; }
+    labBtn.disabled = false;
+    if (d.code === null) { labNote.textContent = ""; return; }
+    const count = k => d.lines.filter(l => l.startsWith("[" + k + "]")).length;
+    labNote.textContent = count("OK") + " OK, " + count("WARN") + " WARN, " + count("FAIL") + " FAIL." + (d.log ? " " + Common.t("labLog") + " " + d.log : "");
+    labOut.textContent = d.lines.join("\n");
+    labOut.hidden = false;
+  } catch (e) { labBtn.disabled = false; labNote.textContent = Common.t("labFailed"); console.error("lab test failed:", e); }
+}
+labBtn.onclick = async () => {
+  labBtn.disabled = true;
+  labNote.textContent = Common.t("labRunning");
+  labOut.hidden = true;
+  try {
+    const r = await fetch("/api/lab/test", jsonPost);
+    if (!r.ok && r.status !== 409) throw new Error(r.status);
+    labTimer = setTimeout(labPoll, 1000);
+  } catch (e) { labBtn.disabled = false; labNote.textContent = Common.t("labFailed"); console.error("lab test start failed:", e); }
+};
+(async () => {
+  try {
+    const r = await fetch("/api/lab/update/status", { cache: "no-store" });
+    if (r.ok && (await r.json()).state === "running") { updBar.hidden = false; updBusy(true); updPoll(); }
+  } catch (e) { console.error("update status failed:", e); }
+})();
 load();
 </script>
 </body>

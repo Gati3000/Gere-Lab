@@ -290,6 +290,13 @@ def check_timezone():
         add("OK", "Time zone " + name)
 
 
+def check_message_dirs():
+    active = DRIVE / "Messages"
+    for other in (ROOT / "Database" / "Messages", ROOT.parent / "Gere-Drive" / "Messages"):
+        if other.resolve() != active.resolve() and any(other.glob("*.jsonl")):
+            add("WARN", f"Messages in {other} are not used, active folder is {active}", f"move them: mv -n {other}/*.jsonl {active}/")
+
+
 def check_exposure():
     if WEB_HOST not in ("127.0.0.1", "localhost"):
         add("WARN", f"Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
@@ -410,7 +417,7 @@ def main():
         return 2
     add("INFO", "Mode: " + ("quick" if QUICK else "full"))
     for check in (check_environment, check_wsl, check_packages, check_venv, check_fonts, check_libcrypt, check_repo, check_lab_command,
-                  check_config, check_dirs, check_crlf, check_running, check_exposure, check_timezone, *([] if QUICK else FULL_CHECKS)):
+                  check_config, check_dirs, check_crlf, check_running, check_exposure, check_timezone, check_message_dirs, *([] if QUICK else FULL_CHECKS)):
         try:
             check()
         except Exception as e:
