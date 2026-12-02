@@ -9,6 +9,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "App"))
 from Paths import WEB_UI_BIN, WHATSAPP_BUSINESS, WA_BRIDGE, WEB_CONFIG, INQUIRIES, INVOICER
+import Migrate
 
 WEB_SERVE = WEB_UI_BIN / "Web-Ui.py"
 PORT = 8080
@@ -68,6 +69,11 @@ def stop_proc(name, proc):
 def main():
     if not WEB_SERVE.is_file():
         sys.exit(f"Web UI server not found: {WEB_SERVE}")
+
+    try:
+        Migrate.run()
+    except OSError as error:
+        print(f"Przenoszenie danych nie powiodlo sie: {error}", flush=True)
 
     stop = threading.Event()
     restart_wa = threading.Event()

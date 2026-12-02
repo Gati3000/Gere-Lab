@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS inquiries (
     request_text TEXT NOT NULL DEFAULT '',
     needs_human INTEGER NOT NULL DEFAULT 1,
     photos TEXT NOT NULL DEFAULT '[]',
+    details TEXT NOT NULL DEFAULT '{}',
     reason TEXT,
     extractor_version TEXT,
     status TEXT NOT NULL DEFAULT 'new',
@@ -86,6 +87,8 @@ def open_db(path):
         have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
         if "photos" not in have:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN photos TEXT NOT NULL DEFAULT '[]'")
+    if "details" not in {r["name"] for r in conn.execute("PRAGMA table_info(inquiries)")}:
+        conn.execute("ALTER TABLE inquiries ADD COLUMN details TEXT NOT NULL DEFAULT '{}'")
     conn.commit()
     return conn
 
@@ -204,11 +207,11 @@ def run_once(cfg, conn):
             status = "photos"
         conn.execute(
             "UPDATE inquiries SET vin = ?, vin_valid = ?, request_text = ?, needs_human = ?, "
-            "reason = ?, extractor_version = ?, photos = ?, "
+            "reason = ?, extractor_version = ?, photos = ?, details = ?, "
             "status = CASE WHEN status IN ('new', 'photos') THEN ? ELSE status END, "
             "updated_at = ? WHERE id = ?",
             (r["vin"], int(r["vin_valid"]), r["request_text"], int(r["needs_human"]),
-             r["reason"], r["extractor_version"], json.dumps(photos, ensure_ascii=False),
+             r["reason"], r["extractor_version"], json.dumps(photos, ensure_ascii=False), json.dumps(r, ensure_ascii=False),
              status, now(), inquiry_id))
         if r["needs_human"]:
             log.info("Zapytanie %s wymaga Gere: %s", inquiry_id, r["reason"])

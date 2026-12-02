@@ -481,10 +481,12 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
 <script src="../Bin/Common.js"></script>
 <script>
 function fallback() {
+  const order = ["en", "pl", "es"];
   document.querySelectorAll(".body, summary, h3.grp").forEach(b => {
     const parts = [...b.children].filter(c => c.dataset.l);
     const has = parts.some(c => c.dataset.l === document.documentElement.lang);
-    parts.forEach(c => c.classList.toggle("fb", !has));
+    const pick = has ? null : (order.map(l => parts.find(c => c.dataset.l === l)).find(Boolean) || null);
+    parts.forEach(c => c.classList.toggle("fb", c === pick));
   });
 }
 document.addEventListener("uichange", fallback);
