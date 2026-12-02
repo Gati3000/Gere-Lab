@@ -22,11 +22,18 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import Clients
-from Paths import DRIVE_INVOICES, DRIVE_INVOICES_REVIEW, DRIVE_INVOICES_ACCEPTED, DRIVE_INVOICES_REJECTED, WEB_CONFIG
+from Paths import DRIVE_INVOICES, DRIVE_INVOICES_REVIEW, DRIVE_INVOICES_ACCEPTED, DRIVE_INVOICES_REJECTED, WEB_CONFIG, invoices_dir
 
 ID = re.compile(r"^INV-\d{6}$")
 STATUSES = ("pending", "approved", "rejected")
 FOLDERS = {"pending": DRIVE_INVOICES_REVIEW, "approved": DRIVE_INVOICES_ACCEPTED, "rejected": DRIVE_INVOICES_REJECTED}
+
+
+def folders():
+    base = invoices_dir()
+    return {"pending": base / "To-Review", "approved": base / "Accepted", "rejected": base / "Rejected"}
+
+
 CURRENCY = "EUR"
 DELAY_MINUTES = 5
 MAX_ITEMS = 50
@@ -61,7 +68,7 @@ def _now():
 def _path(invoice_id, status="pending"):
     if not ID.match(str(invoice_id)):
         raise ValueError("bad invoice id")
-    return FOLDERS[status] / f"{invoice_id}.json"
+    return folders()[status] / f"{invoice_id}.json"
 
 
 def _find(invoice_id):
@@ -162,9 +169,9 @@ def create_invoice(items, client_id=None, contact="", inquiry_id=None, note="", 
         "reject_reason": "",
     }
     with LOCK:
-        for folder in FOLDERS.values():
+        for folder in folders().values():
             folder.mkdir(parents=True, exist_ok=True)
-        numbers = [int(p.stem[4:]) for folder in FOLDERS.values() for p in folder.glob("INV-*.json") if ID.match(p.stem)]
+        numbers = [int(p.stem[4:]) for folder in folders().values() for p in folder.glob("INV-*.json") if ID.match(p.stem)]
         number = max(numbers + [0]) + 1
         while True:
             invoice_id = f"INV-{number:06d}"
@@ -189,7 +196,7 @@ def list_invoices(status=None):
     """Najnowsze pierwsze. status=None = wszystkie."""
     out = []
     for folder_status in ((status,) if status else STATUSES):
-        for path in FOLDERS[folder_status].glob("INV-*.json"):
+        for path in folders()[folder_status].glob("INV-*.json"):
             if not ID.match(path.stem):
                 continue
             invoice = _read(path)

@@ -229,19 +229,21 @@ def find_update():
 def check_updates():
     found = spinner("Checking for updates", find_update, erase=True)
     if not found:
-        return
+        return True
     branch, n = found
     print(f"  {GREEN}Update available{RESET} ({branch}, {n} new)")
     args = {"Main": ["update"], "Beta": ["update", "-b"]}.get(branch)
     if args is None:
         print(f"  Branch {branch} is not supported by Lab update.")
-        return
+        return False
     if not ask("Update now?"):
         print("  Later: Lab " + " ".join(args))
-        return
+        return False
     print()
     if subprocess.run(["bash", str(LAB), *args]).returncode != 0:
         print(f"  {RED}Update failed. Try: Lab {' '.join(args)}{RESET}")
+        return False
+    return True
 
 
 def warn_sudo():
@@ -300,7 +302,7 @@ def main():
         return 1
     MARK.parent.mkdir(parents=True, exist_ok=True)
     MARK.touch()
-    check_updates()
+    current = check_updates()
     problems = run_verify()
     if problems:
         print(f"\n  {RED}Gere Lab finished with errors:{RESET}")
@@ -308,7 +310,7 @@ def main():
             print("  " + line)
         print(f"  {WHITE}Details: Lab verify{RESET}\n")
         return 0
-    print(f"\n  {GREEN}Everything is set up and up to date{RESET}\n")
+    print(f"\n  {GREEN}Everything is set up" + (" and up to date" if current else "") + f"{RESET}\n")
     box("Start program by typing Lab start")
     print()
     return 0

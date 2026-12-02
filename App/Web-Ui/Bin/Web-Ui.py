@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
-from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT, ROOT, MAINTENANCE, VERIFY, VENV, logs_dir
+from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT, ROOT, MAINTENANCE, VERIFY, VENV, logs_dir, invoices_dir
 from Messages import prune, read_messages, retention_days
 sys.path.insert(0, str(BIN))
 import Invoices
@@ -259,6 +259,11 @@ def section(cfg, name):
     return value if isinstance(value, dict) else {}
 
 
+def invoices_view(cfg):
+    raw = str(section(cfg, "invoices").get("dir") or "")
+    return {"delay_minutes": Invoices.delay_minutes(cfg), "dir": raw, "effective": str(invoices_dir(raw))}
+
+
 def logs_view(cfg):
     raw = str(section(cfg, "logs").get("dir") or "")
     return {"dir": raw, "effective": str(logs_dir(raw))}
@@ -350,6 +355,27 @@ def update_start():
     return "started"
 
 
+def auto_update_on(cfg):
+    return section(cfg, "jobs").get("autoupdate", True) is not False
+
+
+def auto_update_tick():
+    try:
+        if not auto_update_on(read_config()) or update_status()["state"] == "running":
+            return 3600
+        if update_check()["state"] != "available" or git_out("status", "--porcelain", "--untracked-files=no"):
+            return 86400
+        return 86400 if update_start() in ("started", "busy") else 3600
+    except (OSError, RuntimeError, ValueError, yaml.YAMLError, subprocess.TimeoutExpired):
+        return 3600
+
+
+def auto_update_loop():
+    time.sleep(300)
+    while True:
+        time.sleep(auto_update_tick())
+
+
 class H(http.server.SimpleHTTPRequestHandler):
     timeout = 15
 
@@ -383,7 +409,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if urllib.parse.urlparse(self.path).path == "/api/config":
             try:
                 cfg = read_config()
-                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "logs": logs_view(cfg)})
+                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
         if urllib.parse.urlparse(self.path).path == "/api/status":
@@ -470,6 +496,15 @@ class H(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(cfg.get("invoices"), dict):
                     cfg["invoices"] = {}
                 cfg["invoices"]["delay_minutes"] = minutes
+            if isinstance(invoices, dict) and "dir" in invoices:
+                value = str(invoices["dir"]).strip()
+                if len(value) > 300 or "\x00" in value:
+                    raise ValueError("invoices dir")
+                try:
+                    invoices_dir(value).mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    raise ValueError("invoices dir not writable")
+                cfg["invoices"] = {**section(cfg, "invoices"), "dir": value}
             logs = data.get("logs")
             if isinstance(logs, dict) and "dir" in logs:
                 value = str(logs["dir"]).strip()
@@ -480,6 +515,9 @@ class H(http.server.SimpleHTTPRequestHandler):
                 except OSError:
                     raise ValueError("logs dir not writable")
                 cfg["logs"] = {**section(cfg, "logs"), "dir": value}
+            jobs = data.get("jobs")
+            if isinstance(jobs, dict) and isinstance(jobs.get("autoupdate"), bool):
+                cfg["jobs"] = {**section(cfg, "jobs"), "autoupdate": jobs["autoupdate"]}
             services = data.get("services")
             if isinstance(services, dict) and "flaresolverr_url" in services:
                 url = str(services["flaresolverr_url"]).strip()
@@ -496,16 +534,25 @@ class H(http.server.SimpleHTTPRequestHandler):
         except OSError:
             return self.send_error(500, "Config write failed")
         removed = prune(retention_days(cfg))
-        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": {"delay_minutes": Invoices.delay_minutes(cfg)}, "services": services_view(cfg), "logs": logs_view(cfg), "restart": restart, "missing": whatsapp_missing(cfg)})
+        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
 
     def save_link(self, data):
         try:
-            link = clean_link(data)
             cfg = read_config(INDEXES)
             links = links_list(cfg)
-            if len(links) >= MAX_LINKS:
-                raise ValueError("too many links")
-            links.append(link)
+            index = data.get("index")
+            if index is not None:
+                if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(links):
+                    raise ValueError("bad index")
+                if data.get("delete") is True:
+                    links.pop(index)
+                else:
+                    links[index] = clean_link(data)
+            else:
+                link = clean_link(data)
+                if len(links) >= MAX_LINKS:
+                    raise ValueError("too many links")
+                links.append(link)
             cfg["links"] = links
         except (ValueError, TypeError, AttributeError, yaml.YAMLError):
             return self.send_error(400)
@@ -601,5 +648,6 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+threading.Thread(target=auto_update_loop, daemon=True).start()
 socketserver.TCPServer.allow_reuse_address = True
 http.server.ThreadingHTTPServer((WEB_HOST, PORT), H).serve_forever()

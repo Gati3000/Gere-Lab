@@ -56,6 +56,23 @@ def logs_dir(value=None):
 
 
 LOGS = logs_dir()
+
+
+def invoices_dir(value=None):
+    if value is None:
+        try:
+            import yaml
+            cfg = yaml.safe_load(WEB_CONFIG.read_text(encoding="utf-8")) or {}
+            value = (cfg.get("invoices") or {}).get("dir")
+        except Exception:
+            value = None
+    value = str(value or "").strip()
+    if not value:
+        return DRIVE_INVOICES
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else ROOT / path
+
+
 VERIFY = MAINTENANCE / "Verify_Lab.py"
 VENV = ROOT / VENV_NAME
 FONTS = APP / "Fonts"

@@ -62,6 +62,10 @@
  "back": "Wstecz",
  "waUse": "Używaj",
  "addLink": "Dodaj link",
+ "editLink": "Edytuj link",
+ "edit": "Edytuj",
+ "delete": "Usuń",
+ "linkDelConfirm": "Usunąć link „{name}”?",
  "linkName": "Nazwa",
  "linkUrl": "Link (URL)",
  "linkDesc": "Opis",
@@ -122,7 +126,7 @@
  "retHint": "Ile dni wiadomości mają być wyświetlane i przechowywane. 0 = zawsze, nic nie jest usuwane. Wartość większa niż 0 trwale kasuje starsze pliki z Gere-Drive/Messages. Starsze wpisy w bazie gere.db są też usuwane.",
  "retLabel": "Retencja (dni)",
  "retBad": "Retencja: podaj liczbę dni (0 = bez usuwania)",
- "retWarn": "UWAGA: pliki wiadomości starsze niż {days} dni zostaną TRWALE usunięte z dysku (Gere-Drive/Messages). Tego nie da się cofnąć. Kontynuować?",
+ "retWarn": "UWAGA: wiadomości starsze niż {days} dni zostaną TRWALE usunięte z dysku (Gere-Drive/Messages) i z bazy danych. Faktury nie są ruszane. Tego nie da się cofnąć. Kontynuować?",
  "svcTitle": "Usługi",
  "flareTitle": "FlareSolverr",
  "flareHint": "Adres usługi FlareSolverr, np. http://192.168.1.50:8191. Pomaga przejść zabezpieczenia anty-botowe przy wyszukiwaniu części. Zostaw puste, jeśli z niej nie korzystasz. MULTITOOL3000 może utworzyć kontener z gotowymi ustawieniami.",
@@ -167,5 +171,10 @@
  "labRun": "Uruchom Test Lab",
  "labRunning": "Testuję...",
  "labLog": "Log:",
- "labFailed": "Nie udało się uruchomić testu."
+ "labFailed": "Nie udało się uruchomić testu.",
+ "updAuto": "Aktualizuj automatycznie co 24 h",
+ "invDirTitle": "Folder faktur",
+ "invDirHint": "Gdzie zapisywane są faktury (podfoldery To-Review, Accepted, Rejected). Puste = Gere-Drive/Invoices. Istniejące faktury nie są przenoszone. Faktury nigdy nie są usuwane automatycznie.",
+ "invDirLabel": "Ścieżka",
+ "invDirNow": "Używany:"
 }

@@ -89,6 +89,14 @@
         <label><span data-i18n="invDelayLabel"></span><input id="delayMinutes" type="text" inputmode="numeric" autocomplete="off" placeholder="5"></label>
         </div>
       </div>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="invDirTitle"></h3></div>
+        <p data-i18n="invDirHint"></p>
+        <div class="fields">
+        <label><span data-i18n="invDirLabel"></span><input id="invDir" type="text" autocomplete="off" placeholder="Gere-Drive/Invoices"></label>
+        </div>
+        <p id="invDirEff"></p>
+      </div>
       <h3 class="sectiontitle" data-i18n="svcTitle"></h3>
       <div class="block">
         <div class="blockhead"><h3 data-i18n="flareTitle"></h3></div>
@@ -108,7 +116,7 @@
       </div>
       <h3 class="sectiontitle" data-i18n="jobsTitle"></h3>
       <div class="block">
-        <div class="blockhead"><h3 data-i18n="updTitle"></h3></div>
+        <div class="blockhead"><h3 data-i18n="updTitle"></h3><label class="check"><input id="updAuto" type="checkbox"><span data-i18n="updAuto"></span></label></div>
         <p data-i18n="updHint"></p>
         <div class="testrow"><button class="btn" id="updBtn" type="button" data-i18n="updCheck"></button><button class="btn primary" id="updApply" type="button" data-i18n="updApply" hidden></button><span class="note" id="updNote"></span></div>
         <div class="progress" id="updBar" hidden><div id="updFill"></div></div>
@@ -141,8 +149,10 @@ const note = document.getElementById("saveNote");
 const split = el => el.dataset.k.split(".");
 const retentionBox = document.getElementById("retentionDays");
 const delayBox = document.getElementById("delayMinutes");
+const invDirBox = document.getElementById("invDir");
 const flareBox = document.getElementById("flareUrl");
 const logsBox = document.getElementById("logsDir");
+const autoBox = document.getElementById("updAuto");
 const restartModal = document.getElementById("restartModal");
 let savedDays = 0;
 function fill(data) {
@@ -151,8 +161,11 @@ function fill(data) {
   retentionBox.value = days ?? 0;
   savedDays = Number(days) || 0;
   delayBox.value = ((data && data.invoices) || {}).delay_minutes ?? 5;
+  invDirBox.value = ((data && data.invoices) || {}).dir ?? "";
+  document.getElementById("invDirEff").textContent = Common.t("invDirNow") + " " + (((data && data.invoices) || {}).effective || "");
   flareBox.value = ((data && data.services) || {}).flaresolverr_url ?? "";
   logsBox.value = ((data && data.logs) || {}).dir ?? "";
+  autoBox.checked = ((data && data.jobs) || {}).autoupdate !== false;
   document.getElementById("logsEff").textContent = Common.t("logsNow") + " " + (((data && data.logs) || {}).effective || "");
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
@@ -166,7 +179,7 @@ function collect() {
     const [s, k] = split(el);
     (out[s] = out[s] || {})[k] = el.type === "checkbox" ? el.checked : el.value.trim();
   });
-  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() } };
+  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim(), dir: invDirBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() }, jobs: { autoupdate: autoBox.checked } };
 }
 async function load() {
   try {
