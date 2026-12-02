@@ -9,6 +9,10 @@ APP_DIR="$(dirname "$MAINT_DIR")"
 REPO_DIR="$(dirname "$APP_DIR")"
 MAIN_PY="$REPO_DIR/Main.py"
 UPDATE_PY="$APP_DIR/Maintenance/Update.py"
+USER_DIR="$REPO_DIR/User"
+CONFIG_FILE="$USER_DIR/Config.yml"
+STAMP_FILE="$USER_DIR/Update.stamp"
+UPDATE_INTERVAL=86400
 
 DRIVE_DIR="$(dirname "$REPO_DIR")/Gere-Drive"
 DRIVE_URL="https://github.com/Gati3000/Gere-Drive.git"
@@ -455,6 +459,23 @@ lab_autostart() {
     esac
 }
 
+auto_update_enabled() {
+    local value
+    value="$(sed -n 's/^auto_update:[[:space:]]*//p' "$CONFIG_FILE" 2>/dev/null | tr -d '[:space:]')"
+    [[ -z "$value" || "$value" == "true" ]]
+}
+
+lab_auto_update() {
+    auto_update_enabled || return 0
+    local now last=0
+    now="$(date +%s)"
+    mkdir -p "$USER_DIR"
+    [[ -f "$STAMP_FILE" ]] && last="$(cat "$STAMP_FILE")"
+    (( now - last < UPDATE_INTERVAL )) && return 0
+    echo "$now" > "$STAMP_FILE"
+    lab_update
+}
+
 lab_help() {
     cat << HELP
 Użycie: Lab <komenda>
@@ -482,7 +503,7 @@ main() {
         *) first_run || true ;;
     esac
     case "${1:-}" in
-        start|-up) lab_start ;;
+        start|-up) is_running || lab_auto_update; lab_start ;;
         setup)     python3 "$SETUP_SH" ;;
         stop|-s)   lab_stop ;;
         restart)   lab_stop; lab_start ;;

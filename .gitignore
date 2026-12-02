@@ -11,3 +11,4 @@ __pycache__/
 *.swp
 .venv/
 User/Logs/
+User/Update.stamp

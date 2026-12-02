@@ -348,6 +348,8 @@ def _spans(sentence, table):
     return [(m.start(), m.end(), name) for name, rx in table for m in rx.finditer(sentence)]
 
 
+_YEAR_CODES = "ABCDEFGHJKLMNPRSTVWXY123456789"
+
 def _vin_region(vin):
     if vin[0] in "12345":
         return "NA"
@@ -551,6 +553,7 @@ def extract(text):
     result = {
         "vin": None,
         "vin_valid": False,
+        "vin_check": None,
         "request_text": "",
         "needs_human": False,
         "reason": None,
@@ -596,6 +599,11 @@ def extract(text):
         result["reason"] = "cyfra kontrolna VIN się nie zgadza"
         return result
 
+    result["vin_check"] = "us-checksum" if vin[0] in "12345" else "format"
+    if result["vin_check"] == "format" and (vin[0] == "0" or vin[9] not in _YEAR_CODES):
+        result["needs_human"] = True
+        result["reason"] = "VIN spoza USA ma nieprawidłowy format"
+        return result
     result["vin_valid"] = True
     if sum(c.isalpha() for c in result["request_text"]) < 3:
         result["needs_human"] = True
