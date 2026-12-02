@@ -56,6 +56,8 @@ def logs_dir(value=None):
 
 
 LOGS = logs_dir()
+AUTO_STATE = USER / "AutoUpdate.json"
+AUTO_LOG = LOGS / "AutoUpdate.log"
 
 
 def invoices_dir(value=None):
