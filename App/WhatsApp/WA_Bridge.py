@@ -28,6 +28,8 @@ sys.path.insert(0, str(APP))
 from Messages import save_message
 from Paths import WEB_CONFIG
 
+# V 0.4 Ready
+
 MAX_BODY = 1024 * 1024
 log = logging.getLogger("whatsapp-bridge")
 
@@ -52,7 +54,6 @@ def load_config():
 
 
 def signature_ok(body, header, key):
-    """WAHA: HMAC-SHA512 (hex, małe litery) z surowego body, nagłówek X-Webhook-Hmac."""
     if not key or not header:
         return False
     expected = hmac.new(key.encode(), body, hashlib.sha512).hexdigest()

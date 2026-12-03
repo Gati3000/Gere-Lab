@@ -1,3 +1,4 @@
+# V 0.4 Ready
 Waha_Py() {
     cat <<'PY'
 import os

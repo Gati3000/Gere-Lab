@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from Manifest import PACKAGES, PIP_PACKAGES, SYSTEM_UPGRADE
 from Paths import VENV, is_root, has_sudo
 
+# V 0.4 Ready
+
 STEPS = [
     ["apt-get", "update", "-qq"],
     ["apt-get", "upgrade", "-y", "-qq"],

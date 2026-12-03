@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+# V 0.4 Ready
+
 EXTRACTOR_VERSION = "0.2"
 
 _TOKEN_17 = re.compile(r"(?<![A-Z0-9])[A-Z0-9]{17}(?![A-Z0-9])")
@@ -548,7 +550,6 @@ def _no_vin_reason(result):
 
 
 def extract(text):
-    """Zwraca słownik z wynikiem. Format zostaje na kolejne wersje (dojdą pola)."""
     upper = text.upper()
     result = {
         "vin": None,

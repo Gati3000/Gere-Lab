@@ -8,6 +8,8 @@ from Messages import prune, read_messages, retention_days
 sys.path.insert(0, str(BIN))
 import Invoices
 
+# V 0.4 Ready
+
 PORT = WEB_PORT
 ROUTES = {"Ui": WEB_UI_UI, "Bin": WEB_UI_BIN, "Language": LANGUAGE}
 MAX_BODY = 64 * 1024
@@ -210,7 +212,6 @@ def links_list(cfg):
 
 
 def invoice_route(path):
-    """'/api/invoices/INV-000001/approve' -> ('INV-000001', 'approve'); inaczej None."""
     parts = path.strip("/").split("/")
     if len(parts) == 4 and parts[:2] == ["api", "invoices"] and parts[3] in ("approve", "reject"):
         return parts[2], parts[3]

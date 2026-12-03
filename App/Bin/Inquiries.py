@@ -16,6 +16,8 @@ from WhatsApp.WA_Extractor import extract
 from Paths import DRIVE_MESSAGES
 from Messages import retention_days
 
+# V 0.4 Ready
+
 SEEN = {}
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent

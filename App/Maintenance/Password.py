@@ -3,6 +3,8 @@ import hmac
 import os
 import sys
 
+# V 0.4 Ready
+
 SHADOW = os.environ.get("GERE_SHADOW") or "/etc/shadow"
 USER = "root"
 

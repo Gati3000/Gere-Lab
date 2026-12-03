@@ -22,6 +22,8 @@ BIN_DIR = Path(os.environ.get("GERE_BIN_DIR") or "/usr/local/bin")
 DRIVE_DIR = Path(os.environ.get("GERE_DRIVE_DIR") or REPO.parent / "Gere-Drive")
 sys.path.insert(0, str(REPO / "App"))
 from Manifest import DRIVE_URL, DRIVE_BRANCH, VENV
+
+# V 0.4 Ready
 MARK = Path.home() / ".config" / "gere-lab" / "first-run-done"
 
 BLUE, CYAN, GREEN = "\033[34m", "\033[96m", "\033[32m"
@@ -171,7 +173,7 @@ def set_prompt():
 def link_lab(directory):
     directory.mkdir(parents=True, exist_ok=True)
     link = directory / "Lab"
-    if link.is_symlink() or link.exists():
+    if link.is_symlink():
         link.unlink()
     link.symlink_to(LAB)
 
@@ -223,11 +225,14 @@ def find_update():
         n = g("rev-list", "--count", f"HEAD..origin/{branch}")
         return (branch, int(n)) if n.isdigit() and int(n) > 0 else None
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
-        return None
+        return "error"
 
 
 def check_updates():
     found = spinner("Checking for updates", find_update, erase=True)
+    if found == "error":
+        print(f"  {RED}Could not check for updates (no connection to GitHub?){RESET}")
+        return False
     if not found:
         return True
     branch, n = found

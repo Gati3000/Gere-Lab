@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from Manifest import VENV as VENV_NAME
 
+# V 0.4 Ready
+
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "App"
 BIN = APP / "Bin"
@@ -56,8 +58,6 @@ def logs_dir(value=None):
 
 
 LOGS = logs_dir()
-AUTO_STATE = USER / "AutoUpdate.json"
-AUTO_LOG = LOGS / "AutoUpdate.log"
 
 
 def invoices_dir(value=None):

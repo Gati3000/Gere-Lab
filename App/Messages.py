@@ -11,6 +11,8 @@ import yaml
 
 from Paths import DRIVE_MESSAGES, DRIVE_PHOTOS, WEB_CONFIG
 
+# V 0.4 Ready
+
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.jsonl$")
 LOCK = threading.Lock()
 LIMIT = 200
@@ -31,7 +33,6 @@ def retention_days(cfg=None):
 
 
 def _files():
-    """[(data, ścieżka)] tylko dla plików o nazwie YYYY-MM-DD.jsonl, najnowsze pierwsze."""
     if not DRIVE_MESSAGES.is_dir():
         return []
     found = []
@@ -46,7 +47,6 @@ def _files():
 
 
 def prune(days=None):
-    """Usuwa pliki dzienne starsze niż okno. days <= 0 = nie rusza niczego."""
     if days is None:
         days = retention_days()
     if days <= 0:

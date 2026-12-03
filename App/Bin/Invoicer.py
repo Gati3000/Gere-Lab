@@ -12,6 +12,8 @@ import Clients
 import Invoices
 from Inquiries import load_config, open_db, now
 
+# V 0.4 Ready
+
 DELAY_MINUTES = 5
 log = logging.getLogger("gere")
 
