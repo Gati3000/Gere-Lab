@@ -8,23 +8,25 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "App"))
-from Paths import WEB_UI_BIN, WHATSAPP_BUSINESS, WEB_CONFIG, INQUIRIES, INVOICER
+from Paths import WEB_UI_BIN, WHATSAPP_BUSINESS, WA_BRIDGE, WEB_CONFIG, INQUIRIES, INVOICER
+import Migrate
+
+# V 0.4 Ready
 
 WEB_SERVE = WEB_UI_BIN / "Web-Ui.py"
 PORT = 8080
 
 
-def cloud_api_enabled():
+def service_enabled(name):
     try:
         cfg = yaml.safe_load(WEB_CONFIG.read_text(encoding="utf-8")) or {}
-        return cfg["whatsapp"]["cloud_api"]["enabled"] is True
+        return cfg["whatsapp"][name]["enabled"] is True
     except (OSError, yaml.YAMLError, KeyError, TypeError):
         return False
 
 
 def start_webhook():
-    """Uruchamia webhook WhatsApp według aktualnych ustawień. Zwraca Popen albo None."""
-    if not cloud_api_enabled():
+    if not service_enabled("cloud_api"):
         print("WhatsApp Cloud API wyłączone w Settings, webhook nie startuje.", flush=True)
         return None
     if not WHATSAPP_BUSINESS.is_file():
@@ -32,6 +34,18 @@ def start_webhook():
         return None
     proc = subprocess.Popen([sys.executable, str(WHATSAPP_BUSINESS)])
     print(f"WhatsApp webhook started (PID {proc.pid})", flush=True)
+    return proc
+
+
+def start_bridge():
+    if not service_enabled("bridge"):
+        print("WhatsApp Bridge wyłączony w Settings, odbiornik nie startuje.", flush=True)
+        return None
+    if not WA_BRIDGE.is_file():
+        print(f"Brak pliku odbiornika Bridge: {WA_BRIDGE}", flush=True)
+        return None
+    proc = subprocess.Popen([sys.executable, str(WA_BRIDGE)])
+    print(f"WhatsApp Bridge receiver started (PID {proc.pid})", flush=True)
     return proc
 
 
@@ -49,6 +63,11 @@ def main():
     if not WEB_SERVE.is_file():
         sys.exit(f"Web UI server not found: {WEB_SERVE}")
 
+    try:
+        Migrate.run()
+    except OSError as error:
+        print(f"Przenoszenie danych nie powiodlo sie: {error}", flush=True)
+
     stop = threading.Event()
     restart_wa = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -60,6 +79,7 @@ def main():
     print(f"Web UI started (PID {web.pid}): http://localhost:{PORT}", flush=True)
 
     wa = start_webhook()
+    br = start_bridge()
 
     inq = None
     if INQUIRIES.is_file():
@@ -85,9 +105,14 @@ def main():
                 print("Restart webhooka WhatsApp (zmiana ustawień).", flush=True)
                 stop_proc("WhatsApp webhook", wa)
                 wa = start_webhook()
+                stop_proc("WhatsApp Bridge", br)
+                br = start_bridge()
             if wa is not None and wa.poll() is not None:
                 print(f"WhatsApp webhook zakończył się (kod {wa.returncode}), Web UI działa dalej.", flush=True)
                 wa = None
+            if br is not None and br.poll() is not None:
+                print(f"WhatsApp Bridge zakończył się (kod {br.returncode}), Web UI działa dalej.", flush=True)
+                br = None
             if inq is not None and inq.poll() is not None:
                 print(f"Inquiries processor zakończył się (kod {inq.returncode}), Web UI działa dalej.", flush=True)
                 inq = None
@@ -96,7 +121,7 @@ def main():
                 inv = None
             stop.wait(1)
     finally:
-        for name, proc in (("Invoicer", inv), ("Inquiries processor", inq), ("WhatsApp webhook", wa), ("Web UI", web)):
+        for name, proc in (("Invoicer", inv), ("Inquiries processor", inq), ("WhatsApp webhook", wa), ("WhatsApp Bridge", br), ("Web UI", web)):
             stop_proc(name, proc)
 
 

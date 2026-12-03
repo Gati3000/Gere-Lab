@@ -1,3 +1,4 @@
+<!-- V 0.4 Ready -->
 <!DOCTYPE html>
 <html lang="pl" data-theme="dark">
 <head>
@@ -12,6 +13,10 @@
 .card .ref { color:var(--muted); font-size:.85rem; margin-bottom:6px; display:flex; justify-content:space-between; gap:10px; }
 .card .actions button:disabled { opacity:.5; cursor:default; }
 #invError { margin-bottom:10px; }
+.statusbar { display:flex; flex-direction:column; gap:4px; padding:0 0 8px; }
+.statusbar .st { font-size:.85rem; padding:4px 10px; border-left:3px solid var(--border); color:var(--muted); }
+.statusbar .st.ok { border-left-color:#3fa34d; }
+.statusbar .st.bad { border-left-color:#d64545; color:var(--text); }
 </style>
 </head>
 <body>
@@ -38,6 +43,7 @@
 <main class="layout">
   <section class="window">
     <h2 data-i18n="messages"></h2>
+    <div class="statusbar" id="status"></div>
     <div class="content" id="messages"></div>
   </section>
   <section class="window">
@@ -66,20 +72,25 @@
 const MESSAGES = [];
 let INVOICES = [];
 let lastInvoices = "";
+let lastMessages = "";
+let STATUS = null;
+let statusDown = false;
 let rejectId = null;
 
 const $ = id => document.getElementById(id);
+function localTime(value, withYear) { const d = new Date(value); if (!value || isNaN(d)) return String(value || ""); const p = n => String(n).padStart(2, "0"); return (withYear ? d.getFullYear() + "-" : "") + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function money(value, currency) { return value + " " + (currency || "EUR"); }
 
 function renderMessages() {
-  const box = $("messages"); box.replaceChildren();
+  const box = $("messages"), top = box.scrollTop; box.replaceChildren();
   if (!MESSAGES.length) { box.append(el("div","empty",Common.t("noMessages"))); return; }
   MESSAGES.forEach(m => {
     const d = el("div","msg"), meta = el("div","meta");
     meta.append(el("span","",m.from), el("span","",m.time));
     d.append(meta, el("div","",m.text)); box.append(d);
   });
+  box.scrollTop = top;
 }
 
 function renderInvoices() {
@@ -89,7 +100,7 @@ function renderInvoices() {
   INVOICES.forEach(inv => {
     const card = el("div","card"), dl = el("dl");
     const ref = el("div","ref");
-    ref.append(el("span","",inv.id), el("span","",String(inv.created || "").slice(0, 16).replace("T", " ")));
+    ref.append(el("span","",inv.id), el("span","",localTime(inv.created, true)));
     const lines = (inv.items || []).map(i => i.qty + " × " + i.name + " — " + money(i.price, inv.currency));
     [["invoiceClient", inv.client_name || inv.contact || "-"],
      ["invoiceItems", lines.join("\n")],
@@ -141,26 +152,64 @@ $("rejectSend").onclick = () => {
   if (id !== null) decide(id, "reject", reason);
 };
 
-document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); });
+document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderStatus(); });
 async function loadMessages() {
   try {
     const r = await fetch("/api/messages", { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
-    MESSAGES.length = 0;
-    (data.messages || []).forEach(m => MESSAGES.push({
+    const next = (data.messages || []).map(m => ({
       from: m.from || "",
-      time: String(m.time || "").slice(5, 16).replace("T", " "),
+      time: localTime(m.time),
       text: m.text || ""
     }));
-    renderMessages();
-  } catch (e) { console.error("messages load failed:", e); }
+    const sig = JSON.stringify(next);
+    if (sig !== lastMessages) {
+      lastMessages = sig;
+      MESSAGES.length = 0;
+      next.forEach(m => MESSAGES.push(m));
+      renderMessages();
+    }
+  } catch (e) { console.error("messages load failed:", e); statusDown = true; renderStatus(); }
+}
+
+function renderStatus() {
+  const box = $("status"); box.replaceChildren();
+  if (statusDown) { box.append(el("div","st bad",Common.t("statusOff"))); return; }
+  if (!STATUS) return;
+  const names = { cloud_api: Common.t("statusCloud"), bridge: Common.t("statusBridge") };
+  let any = false;
+  Object.keys(names).forEach(k => {
+    const c = (STATUS.channels || {})[k];
+    if (!c || !c.enabled) return;
+    any = true;
+    const last = c.last ? localTime(c.last) : Common.t("statusNoMsg");
+    const state = Common.t(c.listening ? "statusRunning" : "statusDown");
+    const line = names[k] + ": " + state + " · " + Common.t("statusLast") + ": " + last;
+    box.append(el("div","st " + (c.listening ? "ok" : "bad"),line));
+  });
+  if (!any) box.append(el("div","st bad",Common.t("statusNone")));
+  if ((STATUS.missing || []).length) {
+    box.append(el("div","st bad",Common.t("statusMissing") + " " + STATUS.missing.join(", ")));
+  }
+}
+
+async function loadStatus() {
+  try {
+    const r = await fetch("/api/status", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    STATUS = await r.json();
+    statusDown = false;
+  } catch (e) { console.error("status load failed:", e); statusDown = true; }
+  renderStatus();
 }
 Common.init();
 loadMessages();
 loadInvoices();
+loadStatus();
 setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
+setInterval(loadStatus, 10000);
 </script>
 </body>
 </html>

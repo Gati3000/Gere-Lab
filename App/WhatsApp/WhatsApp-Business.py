@@ -18,16 +18,15 @@ import yaml
 APP = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP))
 from Messages import photo_target, save_message
+from Paths import WEB_CONFIG
 
-ROOT = APP.parent
-LAUNCHER_CONFIG = ROOT / "User" / "Config.yml"
-WEB_CONFIG = ROOT / "User" / "Web-Config.yml"
-DEFAULT_INBOX = "Database/inbox"
+# V 0.4 Ready
+
 MAX_BODY = 1024 * 1024
 log = logging.getLogger("whatsapp")
 
 MAX_MEDIA = 16 * 1024 * 1024
-GRAPH = "https://graph.facebook.com/v21.0"
+GRAPH = "https://graph.facebook.com/v26.0"
 MEDIA_TIMEOUT = 20
 EXTENSIONS = {
     "image/jpeg": ".jpg",
@@ -106,7 +105,6 @@ def read_yaml(path):
 def load_config():
     section = read_yaml(WEB_CONFIG).get("whatsapp") or {}
     cloud = section.get("cloud_api") or {}
-    inbox = Path(str(read_yaml(LAUNCHER_CONFIG).get("inbox_dir", DEFAULT_INBOX))).expanduser()
     return {
         "host": str(cloud.get("host", "0.0.0.0")),
         "port": int(cloud.get("port", 8081)),
@@ -115,7 +113,6 @@ def load_config():
         "app_secret": os.environ.get("WHATSAPP_APP_SECRET") or str(cloud.get("app_secret") or ""),
         "access_token": os.environ.get("WHATSAPP_ACCESS_TOKEN") or str(cloud.get("access_token") or ""),
         "phone_number_id": str(cloud.get("phone_number_id") or ""),
-        "inbox_dir": inbox if inbox.is_absolute() else ROOT / inbox,
     }
 
 
@@ -154,9 +151,12 @@ def store_message(msg, cfg):
         sent_ts = None
     photos, missing = fetch_photos(msg, sender, msg_id, sent_ts, cfg)
     if not text and not photos and not missing:
-        log.warning("Wiadomość %s (typ %s) nie ma tekstu ani zdjęcia, pomijam", msg_id, msg.get("type"))
-        return 0
-    saved = save_message(sender, msg_id, text, sent_ts, photos, missing)
+        kind = str(msg.get("type") or "unknown")
+        if kind in ("reaction", "system"):
+            log.info("Wiadomość %s (typ %s) pomijam", msg_id, kind)
+            return 0
+        text = "[" + kind + "]"
+    saved = save_message(sender, msg_id, text, sent_ts, photos, missing, "cloud_api")
     if saved:
         log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
     return saved
@@ -191,8 +191,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def config(self):
+        try:
+            return load_config()
+        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
+            log.exception("Błąd konfiguracji webhooka")
+            return None
+
     def do_GET(self):
-        cfg = load_config()
+        cfg = self.config()
+        if cfg is None:
+            return self.reply(503)
         url = urlparse(self.path)
         if url.path != cfg["path"]:
             return self.reply(404)
@@ -208,7 +217,9 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(403)
 
     def do_POST(self):
-        cfg = load_config()
+        cfg = self.config()
+        if cfg is None:
+            return self.reply(503)
         if urlparse(self.path).path != cfg["path"]:
             return self.reply(404)
         try:
@@ -246,7 +257,7 @@ def main():
     server = ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown).start())
-    log.info("Start. Webhook: http://%s:%s%s, inbox: %s", cfg["host"], cfg["port"], cfg["path"], cfg["inbox_dir"])
+    log.info("Start. Webhook: http://%s:%s%s", cfg["host"], cfg["port"], cfg["path"])
     server.serve_forever()
     server.server_close()
     log.info("Zatrzymano")

@@ -1,10 +1,15 @@
 import os
 import subprocess
+import shutil
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from Manifest import PACKAGES
+from Manifest import PACKAGES, PIP_PACKAGES, SYSTEM_UPGRADE
+from Paths import VENV, is_root, has_sudo
+
+# V 0.4 Ready
 
 STEPS = [
     ["apt-get", "update", "-qq"],
@@ -13,14 +18,56 @@ STEPS = [
 ]
 
 
+APT_OPTS = ["-o", "DPkg::Lock::Timeout=60", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def apt_prefix():
+    if is_root():
+        return []
+    if has_sudo() and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
+        return ["sudo", "-n", "env", "DEBIAN_FRONTEND=noninteractive"]
+    return None
+
+
+def run(cmd, env=None, tries=3):
+    for n in range(tries):
+        if subprocess.run(cmd, env=env).returncode == 0:
+            return True
+        if n < tries - 1:
+            print("  Retry in 5 s", flush=True)
+            time.sleep(5)
+    return False
+
+
+def venv_step():
+    python = VENV / "bin" / "python"
+    if not python.exists():
+        print("  python3 -m venv", flush=True)
+        if not run([sys.executable, "-m", "venv", str(VENV)], tries=1):
+            shutil.rmtree(str(VENV), ignore_errors=True)
+            print("  Venv failed. Ask admin to run: apt-get install -y python3-venv", flush=True)
+            return 1
+    print("  pip install", flush=True)
+    if not run([str(python), "-m", "pip", "install", "-q", *PIP_PACKAGES]):
+        print("  Update failed: pip install", flush=True)
+        return 1
+    return 0
+
+
 def main():
     env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
-    for step in STEPS:
-        print("  " + " ".join(step[:2]), flush=True)
-        if subprocess.run(step, env=env).returncode != 0:
-            print("  Update failed: " + " ".join(step), flush=True)
-            return 1
-    return 0
+    prefix = apt_prefix()
+    if prefix is None:
+        print("  No root or sudo. Ask admin to run: apt-get install -y " + " ".join(PACKAGES), flush=True)
+    else:
+        for step in STEPS:
+            if step[1] == "upgrade" and not SYSTEM_UPGRADE:
+                continue
+            print("  " + " ".join(step[:2]), flush=True)
+            if not run(prefix + [step[0], *APT_OPTS, *step[1:]], env):
+                print("  Update failed: " + " ".join(step), flush=True)
+                return 1
+    return venv_step()
 
 
 if __name__ == "__main__":

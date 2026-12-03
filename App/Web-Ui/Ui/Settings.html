@@ -1,3 +1,4 @@
+<!-- V 0.4 Ready -->
 <!DOCTYPE html>
 <html lang="pl" data-theme="dark">
 <head>
@@ -50,8 +51,15 @@
         <label><span data-i18n="waUrl"></span><input data-k="bridge.url" type="text" autocomplete="off" placeholder="http://localhost:3000"></label>
         <label><span data-i18n="waApiKey"></span><input data-k="bridge.api_key" type="password" autocomplete="off"></label>
         <label><span data-i18n="waSession"></span><input data-k="bridge.session" type="text" autocomplete="off" placeholder="default"></label>
+        <label><span data-i18n="waHmacKey"></span><input data-k="bridge.hmac_key" type="password" autocomplete="off"></label>
+        <label><span data-i18n="waHost"></span><input data-k="bridge.host" type="text" autocomplete="off" placeholder="0.0.0.0"></label>
+        <label><span data-i18n="waPort"></span><input data-k="bridge.port" type="text" autocomplete="off" placeholder="8082"></label>
+        <label><span data-i18n="waPath"></span><input data-k="bridge.path" type="text" autocomplete="off" placeholder="/waha"></label>
         </div>
         <div class="testrow"><button class="btn" type="button" data-test="bridge" data-i18n="waTest"></button><span class="note" data-result="bridge"></span></div>
+        <p data-i18n="waQrHint"></p>
+        <div class="testrow"><button class="btn" type="button" id="qrBtn" data-i18n="waQr"></button><span class="note" id="qrNote"></span></div>
+        <img id="qrImg" alt="QR" hidden style="margin-top:12px;max-width:260px;border-radius:12px;background:#fff;padding:8px">
       </div>
       <div class="block">
         <div class="blockhead">
@@ -66,12 +74,12 @@
         </div>
         <div class="testrow"><button class="btn" type="button" data-test="provider" data-i18n="waTest"></button><span class="note" data-result="provider"></span></div>
       </div>
-      <h3 class="sectiontitle">Wiadomości</h3>
+      <h3 class="sectiontitle" data-i18n="msgTitle"></h3>
       <div class="block">
-        <div class="blockhead"><h3>Messeges retention</h3></div>
-        <p>Ile dni wiadomości mają być wyświetlane i przechowywane. 0 = zawsze, nic nie jest usuwane. Wartość większa niż 0 trwale kasuje starsze pliki z Gere-Drive/Messeges.</p>
+        <div class="blockhead"><h3 data-i18n="retTitle"></h3></div>
+        <p data-i18n="retHint"></p>
         <div class="fields">
-        <label><span>Retention (dni)</span><input id="retentionDays" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+        <label><span data-i18n="retLabel"></span><input id="retentionDays" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
         </div>
       </div>
       <h3 class="sectiontitle" data-i18n="invTitle"></h3>
@@ -81,6 +89,44 @@
         <div class="fields">
         <label><span data-i18n="invDelayLabel"></span><input id="delayMinutes" type="text" inputmode="numeric" autocomplete="off" placeholder="5"></label>
         </div>
+      </div>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="invDirTitle"></h3></div>
+        <p data-i18n="invDirHint"></p>
+        <div class="fields">
+        <label><span data-i18n="invDirLabel"></span><input id="invDir" type="text" autocomplete="off" placeholder="Gere-Drive/Invoices"></label>
+        </div>
+        <p id="invDirEff"></p>
+      </div>
+      <h3 class="sectiontitle" data-i18n="svcTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="flareTitle"></h3></div>
+        <p data-i18n="flareHint"></p>
+        <div class="fields">
+        <label><span data-i18n="flareLabel"></span><input id="flareUrl" type="text" autocomplete="off" placeholder="http://192.168.1.50:8191"></label>
+        </div>
+      </div>
+      <h3 class="sectiontitle" data-i18n="logsTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="logsTitle"></h3></div>
+        <p data-i18n="logsHint"></p>
+        <div class="fields">
+        <label><span data-i18n="logsPath"></span><input id="logsDir" type="text" autocomplete="off" placeholder="User/Logs"></label>
+        </div>
+        <p id="logsEff"></p>
+      </div>
+      <h3 class="sectiontitle" data-i18n="jobsTitle"></h3>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="updTitle"></h3><label class="check"><input id="updAuto" type="checkbox"><span data-i18n="updAuto"></span></label></div>
+        <p data-i18n="updHint"></p>
+        <div class="testrow"><button class="btn" id="updBtn" type="button" data-i18n="updCheck"></button><button class="btn primary" id="updApply" type="button" data-i18n="updApply" hidden></button><span class="note" id="updNote"></span></div>
+        <div class="progress" id="updBar" hidden><div id="updFill"></div></div>
+      </div>
+      <div class="block">
+        <div class="blockhead"><h3 data-i18n="labTitle"></h3></div>
+        <p data-i18n="labHint"></p>
+        <div class="testrow"><button class="btn" id="labBtn" type="button" data-i18n="labRun"></button><span class="note" id="labNote"></span></div>
+        <pre class="logbox" id="labOut" hidden></pre>
       </div>
     </div>
   </section>
@@ -104,6 +150,10 @@ const note = document.getElementById("saveNote");
 const split = el => el.dataset.k.split(".");
 const retentionBox = document.getElementById("retentionDays");
 const delayBox = document.getElementById("delayMinutes");
+const invDirBox = document.getElementById("invDir");
+const flareBox = document.getElementById("flareUrl");
+const logsBox = document.getElementById("logsDir");
+const autoBox = document.getElementById("updAuto");
 const restartModal = document.getElementById("restartModal");
 let savedDays = 0;
 function fill(data) {
@@ -112,6 +162,12 @@ function fill(data) {
   retentionBox.value = days ?? 0;
   savedDays = Number(days) || 0;
   delayBox.value = ((data && data.invoices) || {}).delay_minutes ?? 5;
+  invDirBox.value = ((data && data.invoices) || {}).dir ?? "";
+  document.getElementById("invDirEff").textContent = Common.t("invDirNow") + " " + (((data && data.invoices) || {}).effective || "");
+  flareBox.value = ((data && data.services) || {}).flaresolverr_url ?? "";
+  logsBox.value = ((data && data.logs) || {}).dir ?? "";
+  autoBox.checked = ((data && data.jobs) || {}).autoupdate !== false;
+  document.getElementById("logsEff").textContent = Common.t("logsNow") + " " + (((data && data.logs) || {}).effective || "");
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
     if (el.type === "checkbox") el.checked = v === true;
@@ -124,7 +180,7 @@ function collect() {
     const [s, k] = split(el);
     (out[s] = out[s] || {})[k] = el.type === "checkbox" ? el.checked : el.value.trim();
   });
-  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim() } };
+  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim(), dir: invDirBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() }, jobs: { autoupdate: autoBox.checked } };
 }
 async function load() {
   try {
@@ -135,16 +191,18 @@ async function load() {
 }
 document.getElementById("saveBtn").onclick = async () => {
   const raw = retentionBox.value.trim();
-  if (!/^\d+$/.test(raw)) { note.textContent = "Retention: podaj liczbę dni (0 = bez usuwania)"; return; }
+  if (!/^\d+$/.test(raw)) { note.textContent = Common.t("retBad"); return; }
   if (!/^\d+$/.test(delayBox.value.trim()) || Number(delayBox.value) > 1440) { note.textContent = Common.t("invDelayBad"); return; }
+  if (flareBox.value.trim() && !/^https?:\/\/\S+$/.test(flareBox.value.trim())) { note.textContent = Common.t("flareBad"); return; }
   const days = parseInt(raw, 10);
-  if (days > 0 && days !== savedDays && !confirm("UWAGA: pliki wiadomości starsze niż " + days + " dni zostaną TRWALE usunięte z dysku (Gere-Drive/Messeges). Tego nie da się cofnąć. Kontynuować?")) return;
+  if (days > 0 && (savedDays === 0 || days < savedDays) && !confirm(Common.t("retWarn").replace("{days}", days))) return;
   try {
     const r = await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) });
     if (!r.ok) throw new Error(r.status);
     const saved = await r.json();
     fill(saved);
     note.textContent = Common.t("saved");
+    if (saved.missing && saved.missing.length) note.textContent = Common.t("waMissing") + " " + saved.missing.join(", ");
     if (saved.restart) restartModal.classList.add("open");
   } catch (e) { note.textContent = Common.t("saveFailed"); console.error("config save failed:", e); }
 };
@@ -166,6 +224,103 @@ document.querySelectorAll("[data-test]").forEach(btn => btn.onclick = async () =
     out.textContent = Common.t((await r.json()).code);
   } catch (e) { out.textContent = Common.t("waTestFail"); console.error("test failed:", e); }
 });
+let qrTimer = null;
+async function showQr() {
+  clearTimeout(qrTimer);
+  const note = document.getElementById("qrNote");
+  const img = document.getElementById("qrImg");
+  note.textContent = Common.t("waTesting");
+  try {
+    const r = await fetch("/api/bridge/qr");
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    img.hidden = !d.qr;
+    if (d.qr) img.src = d.qr;
+    note.textContent = Common.t(d.code);
+    if (d.code === "waTestScan") qrTimer = setTimeout(showQr, 5000);
+  } catch (e) { img.hidden = true; note.textContent = Common.t("waTestFail"); console.error("qr failed:", e); }
+}
+document.getElementById("qrBtn").onclick = showQr;
+const jsonPost = { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
+const updBtn = document.getElementById("updBtn"), updApply = document.getElementById("updApply"), updNote = document.getElementById("updNote");
+const updBar = document.getElementById("updBar"), updFill = document.getElementById("updFill");
+let updTimer = null;
+function updBusy(on) { updBtn.disabled = on; updApply.disabled = on; }
+async function updPoll() {
+  clearTimeout(updTimer);
+  let d = null;
+  try {
+    const r = await fetch("/api/lab/update/status", { cache: "no-store" });
+    if (r.ok) d = await r.json();
+  } catch (e) { console.error("update status failed:", e); }
+  if (!d) { updNote.textContent = Common.t("updRestarting"); updTimer = setTimeout(updPoll, 2000); return; }
+  updFill.style.width = d.progress + "%";
+  if (d.state === "running") { updNote.textContent = Common.t("updRunning"); updTimer = setTimeout(updPoll, 2000); return; }
+  updBusy(false);
+  if (d.state === "done") { updNote.textContent = Common.t("updDone"); updApply.hidden = true; setTimeout(() => location.reload(), 2500); return; }
+  if (d.state === "failed") { updNote.textContent = Common.t("updFailed") + " " + (d.tail || []).join(" | "); return; }
+  updBar.hidden = true;
+}
+updBtn.onclick = async () => {
+  updNote.textContent = Common.t("updChecking");
+  updApply.hidden = true;
+  updBusy(true);
+  try {
+    const r = await fetch("/api/lab/update", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (d.state === "available") { updNote.textContent = Common.t("updAvailable") + " (" + d.branch + ", " + d.count + ")"; updApply.hidden = false; }
+    else if (d.state === "current") updNote.textContent = Common.t("updCurrent");
+    else if (d.state === "unsupported") updNote.textContent = Common.t("updUnsupported") + " " + (d.branch || "");
+    else updNote.textContent = Common.t("updError");
+  } catch (e) { updNote.textContent = Common.t("updError"); console.error("update check failed:", e); }
+  updBusy(false);
+};
+updApply.onclick = async () => {
+  if (!confirm(Common.t("updConfirm"))) return;
+  updBusy(true);
+  updBar.hidden = false;
+  updFill.style.width = "5%";
+  updNote.textContent = Common.t("updRunning");
+  try {
+    const r = await fetch("/api/lab/update", jsonPost);
+    if (!r.ok) throw new Error(r.status);
+    updTimer = setTimeout(updPoll, 1500);
+  } catch (e) { updBusy(false); updBar.hidden = true; updNote.textContent = Common.t("updError"); console.error("update start failed:", e); }
+};
+const labBtn = document.getElementById("labBtn"), labNote = document.getElementById("labNote"), labOut = document.getElementById("labOut");
+let labTimer = null;
+async function labPoll() {
+  clearTimeout(labTimer);
+  try {
+    const r = await fetch("/api/lab/test", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (d.running) { labTimer = setTimeout(labPoll, 1500); return; }
+    labBtn.disabled = false;
+    if (d.code === null) { labNote.textContent = ""; return; }
+    const count = k => d.lines.filter(l => l.startsWith("[" + k + "]")).length;
+    labNote.textContent = count("OK") + " OK, " + count("WARN") + " WARN, " + count("FAIL") + " FAIL." + (d.log ? " " + Common.t("labLog") + " " + d.log : "");
+    labOut.textContent = d.lines.join("\n");
+    labOut.hidden = false;
+  } catch (e) { labBtn.disabled = false; labNote.textContent = Common.t("labFailed"); console.error("lab test failed:", e); }
+}
+labBtn.onclick = async () => {
+  labBtn.disabled = true;
+  labNote.textContent = Common.t("labRunning");
+  labOut.hidden = true;
+  try {
+    const r = await fetch("/api/lab/test", jsonPost);
+    if (!r.ok && r.status !== 409) throw new Error(r.status);
+    labTimer = setTimeout(labPoll, 1000);
+  } catch (e) { labBtn.disabled = false; labNote.textContent = Common.t("labFailed"); console.error("lab test start failed:", e); }
+};
+(async () => {
+  try {
+    const r = await fetch("/api/lab/update/status", { cache: "no-store" });
+    if (r.ok && (await r.json()).state === "running") { updBar.hidden = false; updBusy(true); updPoll(); }
+  } catch (e) { console.error("update status failed:", e); }
+})();
 load();
 </script>
 </body>

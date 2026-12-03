@@ -1,4 +1,3 @@
-"""Klienci w Gere-Drive/Clients: folder z 6-cyfrowym ID, w nim Client.yml, Addresses.yml, Purchases.jsonl, Shipments.jsonl."""
 import json
 import os
 import re
@@ -8,6 +7,8 @@ from datetime import date
 import yaml
 
 from Paths import DRIVE_CLIENTS
+
+# V 0.4 Ready
 
 ID = re.compile(r"^\d{6}$")
 LOCK = threading.Lock()
@@ -29,13 +30,11 @@ Dumper.add_representer(str, _quote_digits)
 
 
 def normalize_phone(raw):
-    """'+34 600 000 000' i '34600000000' dają '+34600000000'. Za krótki numer = ''."""
     digits = re.sub(r"\D", "", str(raw or ""))
     return "+" + digits if len(digits) >= 8 else ""
 
 
 def valid_postal(code, country="ES"):
-    """Dla ES: 5 cyfr, pierwsze dwie to prowincja 01-52. Dla innych krajów nie sprawdza."""
     if str(country).upper() != "ES":
         return bool(str(code).strip())
     return bool(re.fullmatch(r"(0[1-9]|[1-4]\d|5[0-2])\d{3}", str(code)))
@@ -87,7 +86,6 @@ def _read_lines(path):
 
 
 def list_ids():
-    """Posortowane ID folderów klientów. _Template i inne foldery są pomijane."""
     if not DRIVE_CLIENTS.is_dir():
         return []
     return sorted(p.name for p in DRIVE_CLIENTS.iterdir() if p.is_dir() and ID.match(p.name))
@@ -112,7 +110,6 @@ def read_shipments(client_id):
 
 
 def find_by_phone(phone):
-    """ID klienta o tym numerze (whatsapp lub phones) albo None."""
     wanted = normalize_phone(phone)
     if not wanted:
         return None
@@ -125,7 +122,6 @@ def find_by_phone(phone):
 
 
 def create_client(whatsapp, name=""):
-    """Zwraca (ID, True) dla nowego klienta albo (ID, False), gdy numer już jest w bazie."""
     phone = normalize_phone(whatsapp)
     if not phone:
         raise ValueError("bad phone")
@@ -156,7 +152,6 @@ def create_client(whatsapp, name=""):
 
 
 def update_client(client_id, **fields):
-    """Zmienia tylko pola z CLIENT_FIELDS. Zwraca zapisany profil."""
     with LOCK:
         client = read_client(client_id)
         if client is None:
@@ -169,7 +164,6 @@ def update_client(client_id, **fields):
 
 
 def add_address(client_id, make_default=False, **fields):
-    """Dopisuje adres. Pierwszy adres klienta jest domyślny. Zły kod pocztowy ES = ValueError."""
     address = {k: str(fields.get(k, "")).strip() for k in ADDRESS_FIELDS}
     address["country"] = address["country"].upper() or "ES"
     if not valid_postal(address["postal_code"], address["country"]):
@@ -190,7 +184,6 @@ def add_address(client_id, make_default=False, **fields):
 
 
 def add_purchase(client_id, document, items, source="holded", day=None):
-    """Dopisuje zakup. Zwraca 1 = zapisano, 0 = ten dokument już jest."""
     with LOCK:
         if read_client(client_id) is None:
             raise ValueError("no such client")
@@ -201,7 +194,6 @@ def add_purchase(client_id, document, items, source="holded", day=None):
 
 
 def add_shipment(client_id, **fields):
-    """Dopisuje etykietę do historii. Pola z SHIPMENT_FIELDS, reszta jest pomijana."""
     with LOCK:
         if read_client(client_id) is None:
             raise ValueError("no such client")

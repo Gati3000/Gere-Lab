@@ -1,3 +1,4 @@
+// V 0.4 Ready
 const Common = (() => {
   const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };

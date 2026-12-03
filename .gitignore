@@ -9,3 +9,6 @@ __pycache__/
 *.bak
 .env
 *.swp
+.venv/
+User/Logs/
+User/Update.stamp

@@ -1,3 +1,4 @@
+<!-- V 0.4 Ready -->
 <!DOCTYPE html>
 <html lang="pl" data-theme="dark">
 <head>
@@ -56,11 +57,15 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function renderLinks() {
   const box = document.getElementById("links"); box.replaceChildren();
   if (!LINKS.length) { box.append(el("div", "empty", Common.t("noLinks"))); return; }
-  LINKS.forEach(l => {
+  LINKS.forEach((l, i) => {
     const row = el("div", "block linkrow"), left = el("div");
     left.append(el("div", "name", l.name), el("div", "desc", l.desc));
     const a = el("a", "btn primary", Common.t("open")); a.href = l.url; a.target = "_blank"; a.rel = "noopener";
-    row.append(left, a); box.append(row);
+    const acts = el("div", "row"), ed = el("button", "btn", Common.t("edit")), del = el("button", "btn", Common.t("delete"));
+    ed.type = "button"; ed.onclick = () => openLink(i);
+    del.type = "button"; del.onclick = () => removeLink(i);
+    acts.append(ed, del, a);
+    row.append(left, acts); box.append(row);
   });
 }
 async function loadLinks() {
@@ -73,13 +78,31 @@ async function loadLinks() {
 }
 const modal = document.getElementById("linkModal"), linkNote = document.getElementById("linkNote");
 const linkInputs = ["linkName", "linkUrl", "linkDesc"].map(id => document.getElementById(id));
-document.getElementById("addBtn").onclick = () => { linkInputs.forEach(i => i.value = ""); linkNote.textContent = ""; modal.classList.add("open"); };
+let EDIT = null;
+function openLink(i) {
+  EDIT = i === undefined ? null : i;
+  const l = EDIT === null ? {} : LINKS[EDIT];
+  linkInputs[0].value = l.name || ""; linkInputs[1].value = l.url || ""; linkInputs[2].value = l.desc || "";
+  linkNote.textContent = "";
+  document.querySelector("#linkModal h3").textContent = Common.t(EDIT === null ? "addLink" : "editLink");
+  modal.classList.add("open");
+}
+async function removeLink(i) {
+  if (!confirm(Common.t("linkDelConfirm").replace("{name}", LINKS[i].name))) return;
+  try {
+    const r = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index: i, delete: true }) });
+    if (!r.ok) throw new Error(r.status);
+    LINKS = (await r.json()).links || [];
+    renderLinks();
+  } catch (e) { console.error("link delete failed:", e); alert(Common.t("linkFailed")); }
+}
+document.getElementById("addBtn").onclick = () => openLink();
 document.getElementById("linkCancel").onclick = () => modal.classList.remove("open");
 document.getElementById("linkSave").onclick = async () => {
   const [name, url, desc] = linkInputs.map(i => i.value.trim());
   if (!name || !url) { linkNote.textContent = Common.t("linkMissing"); return; }
   try {
-    const r = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, url, desc }) });
+    const r = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(EDIT === null ? { name, url, desc } : { name, url, desc, index: EDIT }) });
     if (!r.ok) throw new Error(r.status);
     LINKS = (await r.json()).links || [];
     modal.classList.remove("open");

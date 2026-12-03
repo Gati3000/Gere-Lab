@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+# V 0.4 Ready
+
 
 def main():
     target = Path(sys.argv[1])

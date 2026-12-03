@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+# V 0.4 Ready
+
 EXTRACTOR_VERSION = "0.2"
 
 _TOKEN_17 = re.compile(r"(?<![A-Z0-9])[A-Z0-9]{17}(?![A-Z0-9])")
@@ -55,11 +57,18 @@ def _spaced_vins(upper):
     return found
 
 
+_GREETING = re.compile(
+    r"^(?:(?:cze[sś][cć]|dzie[nń]\s+dobry|dobry\s+wiecz[oó]r|witam(?:\s+serdecznie)?|hej|hello|hi|hey|hola|"
+    r"buenos\s+d[ií]as|buenas(?:\s+(?:tardes|noches|d[ií]as))?)(?![\w-])(?:\s-\s|[\s,.!:;])*)+",
+    re.IGNORECASE,
+)
+
+
 def _clean_request(text, vin):
     if vin:
         pattern = r"(?:\bvin\b\s*[:=\-]?\s*)?" + r"[ \-.]{0,2}".join(re.escape(c) for c in vin)
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
-    text = " ".join(text.split())
+    text = _GREETING.sub("", " ".join(text.split()))
     return text.strip(" :;,.-")
 
 
@@ -341,6 +350,8 @@ def _spans(sentence, table):
     return [(m.start(), m.end(), name) for name, rx in table for m in rx.finditer(sentence)]
 
 
+_YEAR_CODES = "ABCDEFGHJKLMNPRSTVWXY123456789"
+
 def _vin_region(vin):
     if vin[0] in "12345":
         return "NA"
@@ -539,11 +550,11 @@ def _no_vin_reason(result):
 
 
 def extract(text):
-    """Zwraca słownik z wynikiem. Format zostaje na kolejne wersje (dojdą pola)."""
     upper = text.upper()
     result = {
         "vin": None,
         "vin_valid": False,
+        "vin_check": None,
         "request_text": "",
         "needs_human": False,
         "reason": None,
@@ -589,6 +600,11 @@ def extract(text):
         result["reason"] = "cyfra kontrolna VIN się nie zgadza"
         return result
 
+    result["vin_check"] = "us-checksum" if vin[0] in "12345" else "format"
+    if result["vin_check"] == "format" and (vin[0] == "0" or vin[9] not in _YEAR_CODES):
+        result["needs_human"] = True
+        result["reason"] = "VIN spoza USA ma nieprawidłowy format"
+        return result
     result["vin_valid"] = True
     if sum(c.isalpha() for c in result["request_text"]) < 3:
         result["needs_human"] = True

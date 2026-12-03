@@ -2,7 +2,7 @@
 
 WAHA wysyła każdą przychodzącą wiadomość (event "message") na ten serwer.
 Wiadomość trafia przez save_message() do tego samego miejsca co z Cloud API:
-dzienny plik YYYY-MM-DD.jsonl w Gere-Drive/Messeges (albo Database/Messeges,
+dzienny plik YYYY-MM-DD.jsonl w Gere-Drive/Messages (albo Database/Messages,
 gdy Gere-Drive nie jest pobrany) - to miejsce wyznacza Paths.py.
 
 Ustawienia: User/Web-Config.yml -> whatsapp.bridge (hmac_key, host, port, path, session).
@@ -28,6 +28,8 @@ sys.path.insert(0, str(APP))
 from Messages import save_message
 from Paths import WEB_CONFIG
 
+# V 0.4 Ready
+
 MAX_BODY = 1024 * 1024
 log = logging.getLogger("whatsapp-bridge")
 
@@ -52,7 +54,6 @@ def load_config():
 
 
 def signature_ok(body, header, key):
-    """WAHA: HMAC-SHA512 (hex, małe litery) z surowego body, nagłówek X-Webhook-Hmac."""
     if not key or not header:
         return False
     expected = hmac.new(key.encode(), body, hashlib.sha512).hexdigest()
@@ -86,9 +87,12 @@ def store_event(event, cfg):
         return 0
     text = str(msg.get("body") or "").strip()
     if not text:
-        log.warning("Wiadomość %s nie ma tekstu, pomijam", msg_id)
-        return 0
-    saved = save_message(sender, msg_id, text, to_timestamp(msg.get("timestamp")))
+        kind = str(msg.get("type") or "")
+        if not msg.get("hasMedia") and kind in ("", "chat"):
+            log.warning("Wiadomość %s nie ma tekstu, pomijam", msg_id)
+            return 0
+        text = "[" + (kind or "media") + "]"
+    saved = save_message(sender, msg_id, text, to_timestamp(msg.get("timestamp")), channel="bridge")
     if saved:
         log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
     return saved
@@ -107,8 +111,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def config(self):
+        try:
+            return load_config()
+        except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
+            log.exception("Błąd konfiguracji odbiornika Bridge")
+            return None
+
     def do_POST(self):
-        cfg = load_config()
+        cfg = self.config()
+        if cfg is None:
+            return self.reply(503)
         if self.path.split("?")[0] != cfg["path"]:
             return self.reply(404)
         try:

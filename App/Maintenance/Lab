@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# V 0.4 Ready
 
 MAIN_BRANCH="Main"
 BETA_BRANCH="Beta"
@@ -9,6 +10,8 @@ APP_DIR="$(dirname "$MAINT_DIR")"
 REPO_DIR="$(dirname "$APP_DIR")"
 MAIN_PY="$REPO_DIR/Main.py"
 UPDATE_PY="$APP_DIR/Maintenance/Update.py"
+USER_DIR="$REPO_DIR/User"
+CONFIG_FILE="$USER_DIR/Config.yml"
 
 DRIVE_DIR="$(dirname "$REPO_DIR")/Gere-Drive"
 DRIVE_URL="https://github.com/Gati3000/Gere-Drive.git"
@@ -22,33 +25,84 @@ RESET=$'\033[0m'
 BIN_LINK="${GERE_BIN_DIR:-/usr/local/bin}/Lab"
 BACKUP_ROOT="${GERE_BACKUP_DIR:-$HOME/Gere-Backup}"
 PASSWORD_PY="$MAINT_DIR/Password.py"
+VERIFY_PY="$MAINT_DIR/Verify_Lab.py"
 MERGE_PY="$MAINT_DIR/Merge.py"
 CONFIG_DIR="$HOME/.config/gere-lab"
 BASHRC="$HOME/.bashrc"
 
 RUN_DIR="${TMPDIR:-/tmp}/gere-lab"
 PID_FILE="$RUN_DIR/lab.pid"
-LOG_FILE="$RUN_DIR/lab.log"
+LOG_FILE="$USER_DIR/Logs/lab.log"
+LOG_OFF_FILE="$USER_DIR/Lab-Log.off"
 mkdir -p "$RUN_DIR"
+
+manifest_get() {
+    APP="$APP_DIR" python3 -c 'import os, sys; sys.path.insert(0, os.environ["APP"]); import Manifest; print(getattr(Manifest, sys.argv[1]))' "$1" 2>/dev/null
+}
+
+venv_python() {
+    local dir py="python3"
+    dir="$(manifest_get VENV)"
+    dir="$REPO_DIR/${dir:-.venv}"
+    [[ -x "$dir/bin/python" ]] && py="$dir/bin/python"
+    echo "$py"
+}
+
+lab_url() {
+    local out host port
+    out="$(APP="$APP_DIR" "$(venv_python)" -c 'import os, sys; sys.path.insert(0, os.environ["APP"]); import Paths; print(Paths.WEB_HOST, Paths.WEB_PORT)' 2>/dev/null)"
+    host="${out% *}"
+    port="${out#* }"
+    [[ -n "$port" ]] || port="${GERE_WEB_PORT:-8080}"
+    if [[ "$host" == "0.0.0.0" ]]; then
+        host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    fi
+    if [[ -z "$host" || "$host" == "127.0.0.1" ]]; then
+        host="localhost"
+    fi
+    echo "http://$host:$port"
+}
 
 is_running() {
     [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
 }
 
+log_enabled() {
+    [[ ! -f "$LOG_OFF_FILE" ]]
+}
+log_target() {
+    if log_enabled; then
+        mkdir -p "$(dirname "$LOG_FILE")"
+        echo "$LOG_FILE"
+    else
+        echo /dev/null
+    fi
+}
+lab_log() {
+    case "${1:-status}" in
+        on) mkdir -p "$USER_DIR"; rm -f "$LOG_OFF_FILE"; echo "Log saving is on" ;;
+        off) mkdir -p "$USER_DIR"; touch "$LOG_OFF_FILE"; echo "Log saving is off" ;;
+        status) if log_enabled; then echo "Log saving is on"; else echo "Log saving is off"; fi ;;
+        *) echo "Użycie: Lab log on|off|status" >&2; return 1 ;;
+    esac
+}
+
 lab_start() {
     if is_running; then
         echo "Gere-Lab już działa (PID $(cat "$PID_FILE"))."
+        echo "Go to $(lab_url)"
         return 0
     fi
     if [[ ! -f "$MAIN_PY" ]]; then
         echo "Błąd: nie znaleziono $MAIN_PY" >&2
         return 1
     fi
-    setsid nohup python3 "$MAIN_PY" >> "$LOG_FILE" 2>&1 &
+    setsid nohup "$(venv_python)" "$MAIN_PY" >> "$(log_target)" 2>&1 &
     echo $! > "$PID_FILE"
     sleep 1
     if is_running; then
         echo "Uruchomiono Gere-Lab (PID $(cat "$PID_FILE"))."
+        echo "Go to $(lab_url)"
     else
         rm -f "$PID_FILE"
         echo "Program zakończył się zaraz po starcie. Log: $LOG_FILE" >&2
@@ -79,6 +133,9 @@ lab_stop() {
 }
 
 drive_sync() {
+    local value
+    value="$(manifest_get DRIVE_URL)" && [[ -n "$value" ]] && DRIVE_URL="$value"
+    value="$(manifest_get DRIVE_BRANCH)" && [[ -n "$value" ]] && DRIVE_BRANCH="$value"
     if [[ ! -d "$DRIVE_DIR/.git" ]]; then
         echo "Gere-Drive: nie jest pobrane (uruchom: Lab setup), pomijam."
         return 0
@@ -113,6 +170,18 @@ lab_branch() {
     echo "Gałąź: $cur ($kind), wersja $(git -C "$REPO_DIR" rev-parse --short HEAD)."
 }
 
+update_failed() {
+    local was_running="$1" reason="$2"
+    echo "$(date '+%F %T') Error 15: update failed: $reason" >> "$(log_target)"
+    [[ "$was_running" -eq 1 ]] || return 0
+    if [[ -t 0 ]]; then
+        ask_yes_no "Start Gere-Lab anyway? y/n " || return 0
+    else
+        echo "Brak terminala, uruchamiam Gere-Lab mimo błędu." >&2
+    fi
+    lab_start
+}
+
 lab_update() {
     local branch="$MAIN_BRANCH"
     case "${1:-}" in
@@ -122,7 +191,7 @@ lab_update() {
         *)   echo "Nieznana opcja: $1 (użyj -m dla $MAIN_BRANCH albo -b dla $BETA_BRANCH)." >&2; return 1 ;;
     esac
 
-    drive_sync || echo "Uwaga: Gere-Drive nie zostało zaktualizowane." >&2
+    drive_sync || echo "Error 16: Error 16: Uwaga: Gere-Drive nie zostało zaktualizowane." >&2
 
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "Błąd: $REPO_DIR nie jest repozytorium git." >&2
@@ -158,10 +227,15 @@ lab_update() {
     fi
 
     if [[ "$current" != "$branch" ]]; then
-        git -C "$REPO_DIR" checkout "$branch" || return 1
+        git -C "$REPO_DIR" checkout "$branch" || { update_failed "$was_running" "checkout"; return 1; }
     fi
     git -C "$REPO_DIR" pull --ff-only origin "$branch" || {
+        echo "Pull nie przeszedł, ponawiam za 5 s..." >&2
+        sleep 5
+        git -C "$REPO_DIR" pull --ff-only origin "$branch"
+    } || {
         echo "Błąd: pull nie przeszedł (historia się rozjechała?)." >&2
+        update_failed "$was_running" "pull"
         return 1
     }
 
@@ -169,6 +243,7 @@ lab_update() {
         echo "Uruchamiam Update.py..."
         python3 "$UPDATE_PY" || {
             echo "Update.py zakończył się błędem." >&2
+            update_failed "$was_running" "Update.py"
             return 1
         }
     else
@@ -176,7 +251,11 @@ lab_update() {
     fi
 
     echo "Zaktualizowano do $(git -C "$REPO_DIR" rev-parse --short HEAD) ($branch)."
-    [[ $was_running -eq 1 ]] && lab_start
+    if [[ $was_running -eq 1 ]]; then
+        lab_start
+        sleep 3
+    fi
+    lab_verify
     return 0
 }
 
@@ -213,15 +292,17 @@ backup_database() {
         "$REPO_DIR"/*|"$DRIVE_DIR"/*) echo "Backup folder must be outside Gere-Lab and Gere-Drive." >&2; return 1 ;;
     esac
     mkdir -p "$dest" || return 1
+    chmod 700 "$dest" || return 1
     if [[ -d "$REPO_DIR/Database" ]]; then
         merge_tree "$REPO_DIR/Database" "$dest" || return 1
     fi
+    if compgen -G "$REPO_DIR/User/*.yml" >/dev/null; then
+        mkdir -p "$dest/User" && chmod 700 "$dest/User" || return 1
+        cp -a --backup=numbered "$REPO_DIR"/User/*.yml "$dest/User/" || return 1
+    fi
     if [[ -d "$DRIVE_DIR/.git" ]]; then
-        for name in Messeges Parts Invoices Clients; do
+        for name in Messages Parts Invoices Clients; do
             [[ -d "$DRIVE_DIR/$name" ]] && { merge_tree "$DRIVE_DIR/$name" "$dest/$name" || return 1; }
-        done
-        for src in "$DRIVE_DIR"/App/[0-9][0-9][0-9][0-9][0-9][0-9]; do
-            [[ -d "$src" ]] && { merge_tree "$src" "$dest/Clients/$(basename "$src")" || return 1; }
         done
     fi
     if [[ -z "$(ls -A "$dest")" ]]; then
@@ -239,19 +320,37 @@ remove_lab_files() {
     fi
     cd / || return 1
     if [[ -L "$BIN_LINK" && "$(readlink -f "$BIN_LINK")" == "$SCRIPT_PATH" ]]; then
-        rm -f "$BIN_LINK"
+        rm -f "$BIN_LINK" 2>/dev/null || sudo -n rm -f "$BIN_LINK" 2>/dev/null
     fi
+    if [[ -L "$HOME/.local/bin/Lab" && "$(readlink -f "$HOME/.local/bin/Lab")" == "$SCRIPT_PATH" ]]; then
+        rm -f "$HOME/.local/bin/Lab"
+    fi
+    is_wsl && autostart_off >/dev/null 2>&1
     rm -rf "$CONFIG_DIR" "$RUN_DIR"
     if [[ -f "$BASHRC" ]]; then
         sed -i '/^# >>> Gere-Lab prompt >>>$/,/^# <<< Gere-Lab prompt <<<$/d' "$BASHRC"
+        sed -i '/^# >>> Gere-Lab path >>>$/,/^# <<< Gere-Lab path <<<$/d' "$BASHRC"
     fi
     rm -rf "$REPO_DIR"
     printf '%s\n' "${WHITE}Gere-Lab removed. Run: exec bash${RESET}"
 }
 
+confirm_remove_noroot() {
+    local drop_drive="$1" word
+    printf '%s\n' "${RED}This will remove:${RESET}"
+    printf '  %s\n' "$REPO_DIR (code, Database/, User/*.yml with settings and WhatsApp tokens, User/Logs/, .venv)"
+    [[ "$drop_drive" -eq 1 ]] && printf '  %s\n' "Gere-Drive ($DRIVE_DIR)"
+    printf '  %s\n' "$CONFIG_DIR, the Lab command, prompt and PATH blocks in $BASHRC"
+    IFS= read -r -p "${WHITE}Type remove to confirm: ${RESET}" word || return 1
+    if [[ "$word" != "remove" ]]; then
+        echo "Cancelled."
+        return 1
+    fi
+}
+
 lab_remove() {
-    if [[ $EUID -ne 0 ]]; then
-        echo "Run as root." >&2
+    if [[ $EUID -ne 0 ]] && [[ ! -w "$REPO_DIR" || ! -w "$(dirname "$REPO_DIR")" ]]; then
+        echo "No permission to remove $REPO_DIR. Run as root." >&2
         return 1
     fi
     if [[ ! -t 0 ]]; then
@@ -259,17 +358,19 @@ lab_remove() {
         return 1
     fi
     local password code
-    printf '%s\n' "${RED}Write password to remove Gere Lab${RESET}"
-    IFS= read -rs password || return 1
-    echo
-    printf '%s' "$password" | python3 -I "$PASSWORD_PY"
-    code=$?
-    password=""
-    case $code in
-        0) ;;
-        1) printf '%s\n' "${GREEN}Off i thought you wanted to uninstall !${RESET}"; return 1 ;;
-        *) echo "Cannot verify the root password (is it set? code $code)." >&2; return 1 ;;
-    esac
+    if [[ $EUID -eq 0 ]]; then
+        printf '%s\n' "${RED}Write password to remove Gere Lab${RESET}"
+        IFS= read -rs password || return 1
+        echo
+        printf '%s' "$password" | python3 -I "$PASSWORD_PY"
+        code=$?
+        password=""
+        case $code in
+            0) ;;
+            1) printf '%s\n' "${GREEN}Off i thought you wanted to uninstall !${RESET}"; return 1 ;;
+            *) echo "Cannot verify the root password (is it set? code $code)." >&2; return 1 ;;
+        esac
+    fi
 
     local drop_drive=0 save_db=0
     if [[ -d "$DRIVE_DIR/.git" ]] && ask_yes_no "Do you want to uninstall Gere-Drive? yes/no (put y/n) "; then
@@ -280,6 +381,8 @@ lab_remove() {
     else
         printf '%s\n' "${WHITE}Database is terminated${RESET}"
     fi
+
+    confirm_remove_noroot "$drop_drive" || return 1
 
     is_running && lab_stop
     if [[ $save_db -eq 1 ]]; then
@@ -307,6 +410,72 @@ first_run() {
     }
 }
 
+lab_verify() {
+    if [[ ! -f "$VERIFY_PY" ]]; then
+        echo "Verify_Lab.py does not exist yet." >&2
+        return 1
+    fi
+    "$(venv_python)" "$VERIFY_PY" "$@"
+}
+
+is_wsl() {
+    grep -qi microsoft /proc/version 2>/dev/null
+}
+
+ps_run() {
+    local Encoded
+    Encoded="$(printf '%s' "$1" | iconv -f UTF-8 -t UTF-16LE | base64 -w0)"
+    powershell.exe -NoProfile -NonInteractive -EncodedCommand "$Encoded" 2>&1 | tr -d '\r'
+    return "${PIPESTATUS[0]}"
+}
+
+autostart_check() {
+    is_wsl || { echo "Autostart działa tylko w WSL." >&2; return 1; }
+    command -v powershell.exe >/dev/null 2>&1 || { echo "Brak powershell.exe w WSL." >&2; return 1; }
+}
+
+autostart_on() {
+    autostart_check || return 1
+    local Distro="${WSL_DISTRO_NAME:-Ubuntu}" Script
+    Script="$(cat <<PS
+\$Argument = '--headless wsl.exe -d $Distro -u $(id -un) -e bash -lc "$SCRIPT_PATH restart; exec sleep infinity"'
+\$Action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument \$Argument
+\$Trigger = New-ScheduledTaskTrigger -AtLogOn -User \$env:USERNAME
+\$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName 'GereLab' -Action \$Action -Trigger \$Trigger -Settings \$Settings -Force | Out-Null
+PS
+)"
+    ps_run "$Script" || { echo "Nie udało się utworzyć zadania w Harmonogramie Windows." >&2; return 1; }
+    echo "Autostart włączony: Gere-Lab startuje po zalogowaniu do Windowsa."
+}
+
+autostart_off() {
+    autostart_check || return 1
+    ps_run "Unregister-ScheduledTask -TaskName 'GereLab' -Confirm:\$false -ErrorAction SilentlyContinue" || true
+    echo "Autostart wyłączony."
+}
+
+autostart_state() {
+    autostart_check || return 1
+    if ps_run "if (Get-ScheduledTask -TaskName 'GereLab' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >/dev/null; then
+        echo "Autostart: włączony."
+    else
+        echo "Autostart: wyłączony."
+        return 1
+    fi
+}
+
+lab_autostart() {
+    case "${1:-status}" in
+        on)     autostart_on ;;
+        off)    autostart_off ;;
+        status) autostart_state ;;
+        *)      echo "Użycie: Lab autostart on|off|status" >&2; return 1 ;;
+    esac
+}
+
+
+
 lab_help() {
     cat << HELP
 Użycie: Lab <komenda>
@@ -318,9 +487,12 @@ Użycie: Lab <komenda>
   update -m       to samo, także wraca z gałęzi $BETA_BRANCH na $MAIN_BRANCH
   update -b       to samo dla gałęzi $BETA_BRANCH (testowa)
   branch          pokaż aktualną gałąź i wersję
-  remove, -rm     usuń Gere-Lab (wymaga hasła roota)
+  verify          sprawdź instalację i działanie (--quick: szybki test)
+  remove, -rm     usuń Gere-Lab (root: hasło, bez roota: potwierdzenie słowem)
   setup           konfiguracja startowa (powitanie, pakiety, Gere-Drive, prompt)
   drive           zaktualizuj Gere-Drive (jeśli pobrane)
+  autostart       on|off|status: start z Windowsem (tylko WSL)
+  log             on|off|status: zapis lab.log (off wyłącza)
   help,  -h       ta pomoc
 HELP
 }
@@ -338,8 +510,11 @@ main() {
         restart)   lab_stop; lab_start ;;
         update)    lab_update "${2:-}" ;;
         branch)    lab_branch ;;
+        verify)    lab_verify "${@:2}" ;;
         remove|-rm) lab_remove ;;
         drive)     drive_sync ;;
+        autostart) lab_autostart "${2:-status}" ;;
+        log)       lab_log "${2:-status}" ;;
         help|-h|"") lab_help ;;
         *) echo "Nieznana komenda: $1" >&2; lab_help; return 1 ;;
     esac

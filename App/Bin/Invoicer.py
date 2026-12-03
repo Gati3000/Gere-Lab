@@ -1,4 +1,5 @@
 import argparse
+import json
 import logging
 import signal
 import sys
@@ -11,14 +12,36 @@ import Clients
 import Invoices
 from Inquiries import load_config, open_db, now
 
+# V 0.4 Ready
+
 DELAY_MINUTES = 5
 log = logging.getLogger("gere")
+
+
+def invoice_items(details, fallback):
+    try:
+        parts = json.loads(details or "{}").get("parts") or []
+    except (ValueError, AttributeError):
+        parts = []
+    items = []
+    for part in parts:
+        if not isinstance(part, dict):
+            continue
+        name = str(part.get("raw") or part.get("name") or "").strip()
+        if not name:
+            continue
+        marks = [str(x) for x in (part.get("positions") or []) + (part.get("sides") or [])]
+        if marks:
+            name += " (" + ", ".join(marks) + ")"
+        qty = part.get("quantity")
+        items.append({"name": name, "qty": qty if isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= 999 else 1, "price": "0.00"})
+    return items or [{"name": fallback or "Brak opisu części", "qty": 1, "price": "0.00"}]
 
 
 def run_once(conn):
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=Invoices.delay_minutes())).isoformat(timespec="seconds")
     rows = conn.execute(
-        "SELECT id, contact, vin, request_text FROM inquiries "
+        "SELECT id, contact, vin, request_text, details FROM inquiries "
         "WHERE status = 'new' AND needs_human = 0 AND vin_valid = 1 AND last_message_at <= ? "
         "ORDER BY id", (cutoff,)).fetchall()
     done = 0
@@ -29,7 +52,7 @@ def run_once(conn):
                 client_id, _ = Clients.create_client(row["contact"])
             except ValueError:
                 client_id = None
-        items = [{"name": row["request_text"] or "Brak opisu części", "qty": 1, "price": "0.00"}]
+        items = invoice_items(row["details"], row["request_text"])
         try:
             invoice = Invoices.create_invoice(
                 items, client_id=client_id, contact=row["contact"] or "",

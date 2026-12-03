@@ -1,4 +1,5 @@
-"""Dzienne pliki wiadomości w Gere-Drive/Messeges (YYYY-MM-DD.jsonl, jeden JSON na linię)."""
+"""Dzienne pliki wiadomości w Gere-Drive/Messages (YYYY-MM-DD.jsonl, jeden JSON na linię)."""
+import fcntl
 import json
 import os
 import re
@@ -9,6 +10,8 @@ from datetime import date, datetime, timedelta
 import yaml
 
 from Paths import DRIVE_MESSAGES, DRIVE_PHOTOS, WEB_CONFIG
+
+# V 0.4 Ready
 
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.jsonl$")
 LOCK = threading.Lock()
@@ -30,7 +33,6 @@ def retention_days(cfg=None):
 
 
 def _files():
-    """[(data, ścieżka)] tylko dla plików o nazwie YYYY-MM-DD.jsonl, najnowsze pierwsze."""
     if not DRIVE_MESSAGES.is_dir():
         return []
     found = []
@@ -45,7 +47,6 @@ def _files():
 
 
 def prune(days=None):
-    """Usuwa pliki dzienne starsze niż okno. days <= 0 = nie rusza niczego."""
     if days is None:
         days = retention_days()
     if days <= 0:
@@ -63,9 +64,9 @@ def prune(days=None):
     return removed
 
 
-def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=None):
+def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=None, channel=None):
     """Dopisuje wiadomość do pliku z jej dnia. Zwraca 1 = zapisano, 0 = duplikat."""
-    when = datetime.fromtimestamp(sent_at) if sent_at else datetime.now()
+    when = (datetime.fromtimestamp(sent_at) if sent_at else datetime.now()).astimezone()
     path = DRIVE_MESSAGES / f"{when:%Y-%m-%d}.jsonl"
     record = {"id": msg_id, "from": sender,
               "time": when.isoformat(timespec="seconds"), "text": text}
@@ -73,17 +74,20 @@ def save_message(sender, msg_id, text, sent_at=None, photos=None, media_missing=
         record["photos"] = list(photos)
     if media_missing:
         record["media_missing"] = list(media_missing)
+    if channel:
+        record["channel"] = channel
     line = json.dumps(record, ensure_ascii=False)
     with LOCK:
         DRIVE_MESSAGES.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            for old in path.read_text(encoding="utf-8").splitlines():
+        with path.open("a+", encoding="utf-8") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.seek(0)
+            for old in f.read().splitlines():
                 try:
                     if json.loads(old).get("id") == msg_id:
                         return 0
                 except (ValueError, AttributeError):
                     continue
-        with path.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
             f.flush()
             os.fsync(f.fileno())

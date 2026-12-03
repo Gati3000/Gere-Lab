@@ -1,3 +1,4 @@
+/* V 0.4 Ready */
 :root, [data-theme="dark"] {
   color-scheme: dark;
   --bg:#1c1c1c; --panel:#2a2a2a; --panel2:#353535; --border:#4a4a4a; --accent:#8a8a8a;
@@ -68,3 +69,7 @@ body { background:var(--bg); color:var(--text); font-family:system-ui,"Segoe UI"
 .modal .fields { grid-template-columns:1fr; margin:12px 0; }
 .testrow { display:flex; align-items:center; gap:12px; margin-top:12px; }
 .testrow .note { color:var(--muted); font-size:.85rem; }
+[hidden] { display:none !important; }
+.progress { height:10px; background:var(--panel); border:1px solid var(--border); border-radius:6px; overflow:hidden; margin-top:12px; }
+.progress div { height:100%; width:0; background:var(--primary); transition:width .4s; }
+.logbox { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:10px; margin:12px 0 0; max-height:260px; overflow:auto; font-size:.8rem; white-space:pre-wrap; }

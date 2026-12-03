@@ -1,32 +1,30 @@
-"""Faktury do akceptacji w Gere-Drive/Invoices: jeden plik JSON na fakturę (INV-000001.json).
-
-Statusy: pending (czeka na Gere), approved, rejected. Decyzja jest ostateczna.
-Kwoty trzymamy jako tekst z dwoma miejscami po przecinku (Decimal, nigdy float).
-
-Z linii poleceń (z katalogu Gere-Lab):
-    python3 App/Bin/Invoices.py demo     dwie przykładowe faktury do obejrzenia na stronie głównej
-    python3 App/Bin/Invoices.py list     lista faktur
-"""
 import argparse
 import json
 import os
 import re
+import sys
 import threading
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-
-import sys
 from pathlib import Path
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import Clients
-from Paths import DRIVE_INVOICES, DRIVE_INVOICES_REVIEW, DRIVE_INVOICES_ACCEPTED, DRIVE_INVOICES_REJECTED, WEB_CONFIG
+from Paths import WEB_CONFIG, invoices_dir
+
+# V 0.4 Ready
 
 ID = re.compile(r"^INV-\d{6}$")
 STATUSES = ("pending", "approved", "rejected")
-FOLDERS = {"pending": DRIVE_INVOICES_REVIEW, "approved": DRIVE_INVOICES_ACCEPTED, "rejected": DRIVE_INVOICES_REJECTED}
+
+
+def folders():
+    base = invoices_dir()
+    return {"pending": base / "To-Review", "approved": base / "Accepted", "rejected": base / "Rejected"}
+
+
 CURRENCY = "EUR"
 DELAY_MINUTES = 5
 MAX_ITEMS = 50
@@ -61,7 +59,7 @@ def _now():
 def _path(invoice_id, status="pending"):
     if not ID.match(str(invoice_id)):
         raise ValueError("bad invoice id")
-    return FOLDERS[status] / f"{invoice_id}.json"
+    return folders()[status] / f"{invoice_id}.json"
 
 
 def _find(invoice_id):
@@ -82,7 +80,6 @@ def _write(path, data):
 
 
 def _read(path):
-    """Słownik z pliku albo None (brak pliku, pusty plik w trakcie tworzenia, uszkodzony JSON)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -101,7 +98,6 @@ def _money(value):
 
 
 def clean_items(items):
-    """[{name, qty, price}] -> lista z oczyszczonymi polami. Zły wpis = ValueError."""
     if not isinstance(items, list) or not items or len(items) > MAX_ITEMS:
         raise ValueError("bad items")
     out = []
@@ -129,10 +125,6 @@ def _client_label(client):
 
 
 def create_invoice(items, client_id=None, contact="", inquiry_id=None, note="", source="manual"):
-    """Tworzy fakturę w statusie pending i zwraca ją. Zły input = ValueError.
-
-    Klienta można podać po ID albo po numerze (contact), wtedy szukamy go po telefonie.
-    """
     items = clean_items(items)
     contact = str(contact or "").strip()[:40]
     if client_id is None and contact:
@@ -162,9 +154,9 @@ def create_invoice(items, client_id=None, contact="", inquiry_id=None, note="", 
         "reject_reason": "",
     }
     with LOCK:
-        for folder in FOLDERS.values():
+        for folder in folders().values():
             folder.mkdir(parents=True, exist_ok=True)
-        numbers = [int(p.stem[4:]) for folder in FOLDERS.values() for p in folder.glob("INV-*.json") if ID.match(p.stem)]
+        numbers = [int(p.stem[4:]) for folder in folders().values() for p in folder.glob("INV-*.json") if ID.match(p.stem)]
         number = max(numbers + [0]) + 1
         while True:
             invoice_id = f"INV-{number:06d}"
@@ -180,16 +172,10 @@ def create_invoice(items, client_id=None, contact="", inquiry_id=None, note="", 
     return data
 
 
-def read_invoice(invoice_id):
-    path = _find(invoice_id)
-    return _read(path) if path else None
-
-
 def list_invoices(status=None):
-    """Najnowsze pierwsze. status=None = wszystkie."""
     out = []
     for folder_status in ((status,) if status else STATUSES):
-        for path in FOLDERS[folder_status].glob("INV-*.json"):
+        for path in folders()[folder_status].glob("INV-*.json"):
             if not ID.match(path.stem):
                 continue
             invoice = _read(path)
@@ -199,7 +185,6 @@ def list_invoices(status=None):
 
 
 def decide(invoice_id, status, reason=""):
-    """pending -> approved albo rejected. Drugiej decyzji nie ma: AlreadyDecided."""
     if status not in ("approved", "rejected"):
         raise ValueError("bad status")
     with LOCK:
