@@ -36,6 +36,7 @@
       <a class="btn" href="Index.html" data-i18n="links"></a>
       <a class="btn" href="Shipment.html" data-i18n="shipment"></a>
       <a class="btn" href="Instruction.html" data-i18n="instruction"></a>
+      <button class="btn" id="reportBtn" type="button" data-i18n="reportBtn"></button>
     </div>
   </div>
 </header>
@@ -67,6 +68,16 @@
   </div>
 </div>
 
+<div id="reportBox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;align-items:center;justify-content:center;padding:16px">
+  <section class="window" style="width:min(640px,100%);height:min(600px,90vh);display:flex;flex-direction:column">
+    <h2 data-i18n="reportTitle"></h2>
+    <div class="content" style="flex:1;display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;flex:1"><span data-i18n="reportDescLabel"></span><textarea id="reportDesc" style="flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font:inherit"></textarea></label>
+      <p id="reportStatus" style="margin:0;color:var(--muted)"></p>
+      <div class="row" style="width:100%;justify-content:space-between"><button class="btn primary" id="reportSend" type="button" data-i18n="reportSend"></button><button class="btn" id="reportClose" type="button" data-i18n="reportClose"></button></div>
+    </div>
+  </section>
+</div>
 <script src="../Bin/Common.js"></script>
 <script>
 const MESSAGES = [];
@@ -204,6 +215,16 @@ async function loadStatus() {
   renderStatus();
 }
 Common.init();
+document.getElementById("reportSend").onclick = async () => {
+  const desc = document.getElementById("reportDesc").value.trim();
+  const status = document.getElementById("reportStatus");
+  if (!desc) { status.textContent = Common.t("reportEmpty"); return; }
+  status.textContent = Common.t("reportSending");
+  const r = await fetch("/api/report/send", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({description: desc})});
+  if (r.ok) { document.getElementById("reportDesc").value = ""; status.textContent = ""; } else { status.textContent = Common.t(r.status === 429 ? "reportWait" : "reportFail"); }
+};
+document.getElementById("reportBtn").onclick = () => { document.getElementById("reportStatus").textContent = ""; document.getElementById("reportBox").style.display = "flex"; };
+document.getElementById("reportClose").onclick = () => { document.getElementById("reportBox").style.display = "none"; };
 loadMessages();
 loadInvoices();
 loadStatus();

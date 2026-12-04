@@ -1,4 +1,6 @@
 import http.server, socketserver, sys, posixpath, urllib.parse, urllib.request, urllib.error, json, os, yaml, signal, socket, subprocess, threading, time, re, shlex
+import smtplib, ssl
+from email.message import EmailMessage
 from pathlib import Path
 
 
@@ -275,6 +277,110 @@ def lab_python():
     return str(python) if python.exists() else sys.executable
 
 
+REPORT_MASK = (
+    (re.compile(r"(?i)\b(token|secret|password|passwd|api[_ -]?key|hmac[_ -]?key|verify[_ -]?token|hasło)\b\s*[:=]\s*\S+"), r"\1=***"),
+    (re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b"), "***VIN***"),
+    (re.compile(r"\+?\d[\d ]{7,14}\d"), "***TEL***"),
+    (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "***EMAIL***"),
+)
+
+
+def report_text():
+    lines = []
+    logs = sorted(logs_dir().glob("Log_Verify_*.log"))
+    if logs:
+        for line in logs[-1].read_text(encoding="utf-8", errors="replace").splitlines():
+            if any(k in line for k in ("Error ", "fix:", "FAIL", "WARN")):
+                lines.append(line)
+    lab = logs_dir() / "lab.log"
+    if lab.is_file():
+        lines += ["--- lab.log ---"] + lab.read_text(encoding="utf-8", errors="replace").splitlines()[-50:]
+    text = "\n".join(lines) or "Brak wyników Lab verify i lab.log."
+    for pattern, repl in REPORT_MASK:
+        text = pattern.sub(repl, text)
+    return text
+
+
+REPORT_DIR = WEB_CONFIG.parent / "Reports"
+REPORT_QUEUE = REPORT_DIR / "queue.jsonl"
+REPORT_STATE = REPORT_DIR / "state.json"
+REPORT_HOUR = 7
+REPORT_RETRY = 1800
+REPORT_MAX_QUEUE = 50
+
+
+def queue_rows():
+    try:
+        return [json.loads(line) for line in REPORT_QUEUE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def queue_add(description):
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    row = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "description": description}
+    with REPORT_QUEUE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def logs_for_digest():
+    lines = []
+    logs = sorted(logs_dir().glob("Log_Verify_*.log"))
+    if logs:
+        lines += [l for l in logs[-1].read_text(encoding="utf-8", errors="replace").splitlines() if any(k in l for k in ("Error ", "fix:", "FAIL", "WARN"))]
+    lab = logs_dir() / "lab.log"
+    if lab.is_file():
+        lines += ["--- lab.log (ostatnie 200 linii) ---"] + lab.read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
+    text = "\n".join(lines) or "Brak logów."
+    for pattern, repl in REPORT_MASK:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def send_digest(rows):
+    cfg = read_config(WEB_CONFIG).get("report") or {}
+    to = cfg.get("to")
+    if not to:
+        raise ValueError("report.to missing")
+    sender = cfg.get("from") or to
+    password = (WEB_CONFIG.parent / "SMTP.txt").read_text(encoding="utf-8").strip()
+    parts = [f"[{r.get('time', '')}]\n{r.get('description', '')}" for r in rows]
+    body = "\n\n".join(parts) + "\n\n" + logs_for_digest()
+    for pattern, repl in REPORT_MASK:
+        body = pattern.sub(repl, body)
+    msg = EmailMessage()
+    msg["Subject"] = f"Gere Lab - zgłoszenia ({len(rows)})"
+    msg["From"] = sender
+    msg["To"] = to
+    msg.set_content(body)
+    with smtplib.SMTP_SSL(cfg.get("smtp_host", "smtp.gmail.com"), int(cfg.get("smtp_port", 465)), timeout=30, context=ssl.create_default_context()) as s:
+        s.login(sender, password)
+        s.send_message(msg)
+
+
+def report_loop():
+    while True:
+        try:
+            state = json.loads(REPORT_STATE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = {}
+        now = time.localtime()
+        today = time.strftime("%Y-%m-%d", now)
+        if now.tm_hour >= REPORT_HOUR and state.get("sent") != today:
+            try:
+                rows = queue_rows()
+                if rows:
+                    send_digest(rows)
+                    REPORT_QUEUE.unlink(missing_ok=True)
+                REPORT_DIR.mkdir(parents=True, exist_ok=True)
+                REPORT_STATE.write_text(json.dumps({"sent": today}), encoding="utf-8")
+            except (OSError, ValueError, smtplib.SMTPException):
+                time.sleep(REPORT_RETRY)
+                continue
+        time.sleep(60)
+
+
+
 def verify_work(job):
     lines, code = [], 2
     try:
@@ -446,6 +552,8 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(200, {"links": links_list(read_config(INDEXES))})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Links read failed")
+        if urllib.parse.urlparse(self.path).path == "/api/report":
+            return self.send_json(200, {"text": report_text()})
         if urllib.parse.urlparse(self.path).path == "/api/invoices":
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             status = (query.get("status") or [None])[0]
@@ -537,6 +645,19 @@ class H(http.server.SimpleHTTPRequestHandler):
         removed = prune(retention_days(cfg))
         self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
 
+    def send_report_mail(self, data):
+        desc = str(data.get("description") or "").strip()
+        if not desc:
+            return self.send_json(400, {"ok": False})
+        if len(queue_rows()) >= REPORT_MAX_QUEUE:
+            return self.send_json(429, {"ok": False})
+        try:
+            queue_add(desc)
+        except OSError:
+            return self.send_json(500, {"ok": False})
+        return self.send_json(200, {"ok": True})
+
+
     def save_link(self, data):
         try:
             cfg = read_config(INDEXES)
@@ -624,7 +745,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
         route = invoice_route(path)
-        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart", "/api/lab/test", "/api/lab/update") and route is None:
+        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart", "/api/lab/test", "/api/lab/update", "/api/report/send") and route is None:
             return self.send_error(404, "Not found")
         data = self.read_json()
         if data is None:
@@ -643,6 +764,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self.save_link(data)
         if path == "/api/test":
             return self.run_test(data)
+        if path == "/api/report/send":
+            return self.send_report_mail(data)
         self.save_config(data)
 
     def end_headers(self):
@@ -650,5 +773,6 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 threading.Thread(target=auto_update_loop, daemon=True).start()
+threading.Thread(target=report_loop, daemon=True).start()
 socketserver.TCPServer.allow_reuse_address = True
 http.server.ThreadingHTTPServer((WEB_HOST, PORT), H).serve_forever()

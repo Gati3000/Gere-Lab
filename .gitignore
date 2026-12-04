@@ -12,3 +12,4 @@ __pycache__/
 .venv/
 User/Logs/
 User/Update.stamp
+User/SMTP.txt

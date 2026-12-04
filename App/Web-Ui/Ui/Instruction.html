@@ -468,6 +468,15 @@ Pomocnicze klasy: <code>, <pre>, <ul>/<ol>, <p class="warn"> (ważne), <p class=
 </details>
 
 <!-- ============ NOWE GRUPY I WPISY DODAWAJ TUTAJ ============ -->
+<h3 class="grp"><span data-l="pl">Zgłaszanie błędów</span></h3>
+<details>
+<summary><span data-l="pl">Dane wrażliwe</span></summary>
+<div class="body"><div data-l="pl"><p>Nie wklejaj haseł, tokenów ani danych klientów (telefon, VIN, adres, e-mail, treść wiadomości). Zamień je na *** przed wysłaniem.</p></div></div>
+</details>
+<details>
+<summary><span data-l="pl">Kroki weryfikacji</span></summary>
+<div class="body"><div data-l="pl"><ol><li>Lab verify: skopiuj linie Error NN.</li><li>Lab restart, potem Lab log status (ma być: Log saving is on).</li><li>Otwórz http://localhost:8080.</li><li>Wyślij testową wiadomość z WhatsApp. Brak w panelu po około 10 s oznacza błąd 57.</li><li>Zatwierdź fakturę. Plik ma pojawić się w Invoices/Accepted.</li><li>Sprawdź Gere-Drive/Clients/ID/Client.yml. Pusty adres i zakupy są oczekiwane.</li><li>Zbierz wynik Lab verify i ostatnie 50 linii User/Logs/lab.log, bez danych wrażliwych.</li></ol></div></div>
+</details>
 
       </div>
     </div>
