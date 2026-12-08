@@ -30,6 +30,20 @@ DEFAULTS = {
 }
 log = logging.getLogger("gere")
 
+REASON_KEYS = {
+    "brak VIN": "reviewNoVin",
+    "brak VIN, za mało danych o aucie": "reviewNoVinData",
+    "brak części": "reviewNoParts",
+    "VIN bez części": "reviewNoParts",
+    "VIN ma złą długość": "reviewVinLength",
+    "VIN ma niedozwolone znaki (I, O, Q)": "reviewVinChars",
+    "cyfra kontrolna VIN się nie zgadza": "reviewVinCheck",
+    "VIN spoza USA ma nieprawidłowy format": "reviewVinFormat",
+    "kilka różnych VIN-ów": "reviewVinMany",
+    "kilka referencji, nie wiadomo która": "reviewRefs",
+    "zdjęcia do odczytu": "reviewPhotos",
+}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS inquiries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -147,7 +161,12 @@ def read_drive_messages(seen):
     return found, keys
 
 
-def open_inquiry(conn, contact, received_at, window_minutes):
+def car_of(text):
+    r = extract(text)
+    return r["vin"], r["brand"]
+
+
+def open_inquiry(conn, contact, received_at, window_minutes, text=""):
     if contact is None:
         return None
     row = conn.execute(
@@ -156,7 +175,55 @@ def open_inquiry(conn, contact, received_at, window_minutes):
     if row is None:
         return None
     gap = datetime.fromisoformat(received_at) - datetime.fromisoformat(row["last_message_at"])
-    return row["id"] if gap <= timedelta(minutes=window_minutes) else None
+    if gap > timedelta(minutes=window_minutes):
+        return None
+    vin, brand = car_of(text)
+    vins, brands = set(), set()
+    for m in conn.execute("SELECT text FROM messages WHERE inquiry_id = ?", (row["id"],)):
+        v, b = car_of(m["text"])
+        if v:
+            vins.add(v)
+        if b:
+            brands.add(b)
+    if vin and vins and vin not in vins:
+        return None
+    if brand and brands and brand not in brands:
+        return None
+    return row["id"]
+
+
+def reason_key(r, status):
+    if status == "photos":
+        return "reviewPhotos"
+    if r.get("reason"):
+        return REASON_KEYS.get(r["reason"], "reviewUnknown")
+    return None if r.get("vin_valid") else "reviewNoVin"
+
+
+def review_list(limit=50):
+    path = load_config()["db_path"]
+    if not path.exists():
+        return []
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT id, contact, vin, request_text, details, status, last_message_at FROM inquiries "
+            "WHERE status IN ('new', 'photos') AND NOT (needs_human = 0 AND vin_valid = 1) "
+            "ORDER BY last_message_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+    finally:
+        conn.close()
+    out = []
+    for row in rows:
+        try:
+            d = json.loads(row["details"] or "{}")
+        except ValueError:
+            d = {}
+        car = " ".join(str(x) for x in (d.get("brand"), d.get("model"), d.get("year")) if x)
+        out.append({"id": row["id"], "contact": row["contact"], "vin": row["vin"], "car": car,
+                    "request": row["request_text"], "key": reason_key(d, row["status"]) or "reviewUnknown",
+                    "time": row["last_message_at"]})
+    return out
 
 
 def run_once(cfg, conn):
@@ -181,11 +248,11 @@ def run_once(cfg, conn):
     SEEN.update(keys)
 
     pending = conn.execute(
-        "SELECT id, contact, received_at FROM messages WHERE inquiry_id IS NULL "
+        "SELECT id, contact, text, received_at FROM messages WHERE inquiry_id IS NULL "
         "ORDER BY received_at, id").fetchall()
     touched = []
     for m in pending:
-        inquiry_id = open_inquiry(conn, m["contact"], m["received_at"], cfg["conversation_window_minutes"])
+        inquiry_id = open_inquiry(conn, m["contact"], m["received_at"], cfg["conversation_window_minutes"], m["text"])
         if inquiry_id is None:
             inquiry_id = conn.execute(
                 "INSERT INTO inquiries (contact, last_message_at, created_at, updated_at) "

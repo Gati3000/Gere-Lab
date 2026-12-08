@@ -47,6 +47,14 @@
     <div class="statusbar" id="status"></div>
     <div class="content" id="messages"></div>
   </section>
+  <div class="col">
+  <section class="window">
+    <h2><span data-i18n="review"></span><span id="revCount"></span></h2>
+    <div class="content" id="review">
+      <div class="empty" id="revError" hidden data-i18n="reviewError"></div>
+      <div id="reviewList"></div>
+    </div>
+  </section>
   <section class="window">
     <h2><span data-i18n="invoices"></span><span id="invCount"></span></h2>
     <div class="content" id="invoices">
@@ -54,6 +62,7 @@
       <div id="invoiceList"></div>
     </div>
   </section>
+  </div>
 </main>
 
 <div class="modal-bg" id="rejectModal">
@@ -84,6 +93,8 @@ const MESSAGES = [];
 let INVOICES = [];
 let lastInvoices = "";
 let lastMessages = "";
+let REVIEW = [];
+let lastReview = "";
 let STATUS = null;
 let statusDown = false;
 let rejectId = null;
@@ -143,6 +154,34 @@ async function loadInvoices() {
   } catch (e) { console.error("invoices load failed:", e); $("invError").hidden = false; }
 }
 
+function renderReview() {
+  const box = $("reviewList"); box.replaceChildren();
+  $("revCount").textContent = REVIEW.length ? " (" + REVIEW.length + ")" : "";
+  if (!REVIEW.length) { box.append(el("div","empty",Common.t("noReview"))); return; }
+  REVIEW.forEach(r => {
+    const card = el("div","card"), dl = el("dl"), ref = el("div","ref");
+    ref.append(el("span","","#" + r.id), el("span","",localTime(r.time, true)));
+    [["reviewContact", r.contact || "-"],
+     ["reviewCar", [r.car, r.vin].filter(Boolean).join(" · ") || "-"],
+     ["reviewRequest", r.request || "-"],
+     ["reviewReason", Common.t(r.key)]].forEach(([k, v]) => {
+      dl.append(el("dt","",Common.t(k)), el("dd","",v));
+    });
+    card.append(ref, dl); box.append(card);
+  });
+}
+
+async function loadReview() {
+  try {
+    const r = await fetch("/api/review", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const next = (await r.json()).review || [];
+    $("revError").hidden = true;
+    const sig = JSON.stringify(next);
+    if (sig !== lastReview) { lastReview = sig; REVIEW = next; renderReview(); }
+  } catch (e) { console.error("review load failed:", e); $("revError").hidden = false; }
+}
+
 async function decide(id, action, reason) {
   try {
     const r = await fetch("/api/invoices/" + encodeURIComponent(id) + "/" + action, {
@@ -163,7 +202,7 @@ $("rejectSend").onclick = () => {
   if (id !== null) decide(id, "reject", reason);
 };
 
-document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderStatus(); });
+document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderStatus(); });
 async function loadMessages() {
   try {
     const r = await fetch("/api/messages", { cache: "no-store" });
@@ -227,9 +266,11 @@ document.getElementById("reportBtn").onclick = () => { document.getElementById("
 document.getElementById("reportClose").onclick = () => { document.getElementById("reportBox").style.display = "none"; };
 loadMessages();
 loadInvoices();
+loadReview();
 loadStatus();
 setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
+setInterval(loadReview, 10000);
 setInterval(loadStatus, 10000);
 </script>
 </body>

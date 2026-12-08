@@ -9,6 +9,8 @@ from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB
 from Messages import prune, read_messages, retention_days
 sys.path.insert(0, str(BIN))
 import Invoices
+import Inquiries
+import sqlite3
 
 # V 0.4 Ready
 
@@ -554,6 +556,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_error(500, "Links read failed")
         if urllib.parse.urlparse(self.path).path == "/api/report":
             return self.send_json(200, {"text": report_text()})
+        if urllib.parse.urlparse(self.path).path == "/api/review":
+            try:
+                return self.send_json(200, {"review": Inquiries.review_list()})
+            except (OSError, sqlite3.Error):
+                return self.send_error(500, "Review read failed")
         if urllib.parse.urlparse(self.path).path == "/api/invoices":
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             status = (query.get("status") or [None])[0]
