@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from Manifest import PACKAGES, PIP_PACKAGES, SYSTEM_UPGRADE
 from Paths import VENV, is_root, has_sudo
 
-# V 0.4 Ready
 
 STEPS = [
     ["apt-get", "update", "-qq"],
@@ -50,6 +49,10 @@ def venv_step():
     print("  pip install", flush=True)
     if not run([str(python), "-m", "pip", "install", "-q", *PIP_PACKAGES]):
         print("  Update failed: pip install", flush=True)
+        return 1
+    print("  playwright install chromium", flush=True)
+    if not run([str(python), "-m", "playwright", "install", "chromium"]):
+        print("  Update failed: playwright install chromium", flush=True)
         return 1
     return 0
 

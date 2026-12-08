@@ -11,5 +11,6 @@ __pycache__/
 *.swp
 .venv/
 User/Logs/
+User/Lab-Log.off
 User/Update.stamp
 User/SMTP.txt

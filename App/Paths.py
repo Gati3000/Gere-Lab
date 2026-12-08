@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from Manifest import VENV as VENV_NAME
 
-# V 0.4 Ready
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "App"
@@ -21,6 +20,8 @@ WEB_UI_BIN = WEB_UI / "Bin"
 USER = Path(os.environ.get("GERE_USER_DIR") or ROOT / "User")
 WEB_CONFIG = USER / "Web-Config.yml"
 INDEXES = USER / "Indexes.yml"
+SITES_FILE = USER / "Sites.yml"
+SESSIONS = USER / "Sessions"
 MANIFEST = APP / "Manifest.py"
 UPDATE = MAINTENANCE / "Update.py"
 
