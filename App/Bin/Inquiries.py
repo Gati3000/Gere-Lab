@@ -243,7 +243,7 @@ def run_once(cfg, conn):
             log.info("Nowa wiadomość: %s", source_id)
     if cutoff:
         conn.execute("DELETE FROM messages WHERE received_at < ?", (cutoff,))
-        conn.execute("DELETE FROM inquiries WHERE last_message_at < ?", (cutoff,))
+        conn.execute("DELETE FROM inquiries WHERE last_message_at < ? AND status NOT IN ('accepted', 'invoiced')", (cutoff,))
     conn.commit()
     SEEN.update(keys)
 

@@ -3,14 +3,10 @@ __pycache__/
 *.pyc
 .env
 Database/
-User/*.yml
 __pycache__/
 *.pyc
 *.bak
 .env
 *.swp
 .venv/
-User/Logs/
-User/Lab-Log.off
-User/Update.stamp
-User/SMTP.txt
+User/

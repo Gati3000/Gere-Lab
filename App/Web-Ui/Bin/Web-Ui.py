@@ -309,6 +309,7 @@ REPORT_STATE = REPORT_DIR / "state.json"
 REPORT_HOUR = 7
 REPORT_RETRY = 1800
 REPORT_MAX_QUEUE = 50
+REPORT_TO = "gatiserver3000@gmail.com"
 
 
 def queue_rows():
@@ -341,20 +342,22 @@ def logs_for_digest():
 
 def send_digest(rows):
     cfg = read_config(WEB_CONFIG).get("report") or {}
-    to = cfg.get("to")
-    if not to:
-        raise ValueError("report.to missing")
+    to = cfg.get("to") or REPORT_TO
     sender = cfg.get("from") or to
     password = (WEB_CONFIG.parent / "SMTP.txt").read_text(encoding="utf-8").strip()
     parts = [f"[{r.get('time', '')}]\n{r.get('description', '')}" for r in rows]
     body = "\n\n".join(parts) + "\n\n" + logs_for_digest()
     for pattern, repl in REPORT_MASK:
         body = pattern.sub(repl, body)
+    name = "report_" + time.strftime("%d_%m_%Y") + ".txt"
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    (REPORT_DIR / name).write_text(body, encoding="utf-8")
     msg = EmailMessage()
     msg["Subject"] = f"Gere Lab - zgłoszenia ({len(rows)})"
     msg["From"] = sender
     msg["To"] = to
-    msg.set_content(body)
+    msg.set_content(f"Zgłoszenia: {len(rows)}. Raport w załączniku: {name}")
+    msg.add_attachment(body.encode("utf-8"), maintype="text", subtype="plain", filename=name)
     with smtplib.SMTP_SSL(cfg.get("smtp_host", "smtp.gmail.com"), int(cfg.get("smtp_port", 465)), timeout=30, context=ssl.create_default_context()) as s:
         s.login(sender, password)
         s.send_message(msg)
