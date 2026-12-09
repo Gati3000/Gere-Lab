@@ -191,7 +191,7 @@ lab_update() {
         *)   echo "Nieznana opcja: $1 (użyj -m dla $MAIN_BRANCH albo -b dla $BETA_BRANCH)." >&2; return 1 ;;
     esac
 
-    drive_sync || echo "DRV-002: DRV-002: Uwaga: Gere-Drive nie zostało zaktualizowane." >&2
+    drive_sync || echo "DRV-002: Gere-Drive was not updated." >&2
 
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "Błąd: $REPO_DIR nie jest repozytorium git." >&2

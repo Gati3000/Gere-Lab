@@ -205,5 +205,7 @@
  "invDirTitle": "Invoice folder",
  "invDirHint": "Where invoices are saved (subfolders To-Review, Accepted, Rejected). Empty = Gere-Drive/Invoices. Existing invoices are not moved. Invoices are never deleted automatically.",
  "invDirLabel": "Path",
- "invDirNow": "In use:"
+ "invDirNow": "In use:",
+ "releaseUpdated": "Update installed",
+ "releaseOk": "OK"
 }

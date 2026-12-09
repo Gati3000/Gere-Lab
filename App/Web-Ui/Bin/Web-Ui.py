@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT, ROOT, MAINTENANCE, VERIFY, VENV, logs_dir, invoices_dir
 from Messages import prune, read_messages, retention_days
+from Releases import RELEASES
 sys.path.insert(0, str(BIN))
 import Invoices
 import Inquiries
@@ -467,6 +468,38 @@ def update_start():
     return "started"
 
 
+def release_version():
+    try:
+        for line in git_out("log", "-50", "--format=%s").splitlines():
+            m = re.match(r"V\s*(\d+(?:\.\d+)+)", line.strip())
+            if m:
+                return m.group(1)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def release_key(version):
+    return ".".join(version.split(".")[:2]) if version else None
+
+
+def release_view():
+    version = release_version()
+    key = release_key(version)
+    notes = RELEASES.get(key)
+    seen = str(section(read_config(), "release").get("seen") or "")
+    return {"version": version, "show": bool(notes) and seen != key, "notes": notes or {}}
+
+
+def release_seen():
+    key = release_key(release_version())
+    if not key:
+        return
+    cfg = read_config()
+    cfg["release"] = {**section(cfg, "release"), "seen": key}
+    write_config(cfg)
+
+
 def auto_update_on(cfg):
     return section(cfg, "jobs").get("autoupdate", True) is not False
 
@@ -552,6 +585,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(200, {"messages": read_messages(retention_days())})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Messages read failed")
+        if urllib.parse.urlparse(self.path).path == "/api/release":
+            try:
+                return self.send_json(200, release_view())
+            except (OSError, yaml.YAMLError):
+                return self.send_error(500, "Release read failed")
         if urllib.parse.urlparse(self.path).path == "/api/links":
             try:
                 return self.send_json(200, {"links": links_list(read_config(INDEXES))})
@@ -755,7 +793,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
         route = invoice_route(path)
-        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart", "/api/lab/test", "/api/lab/update", "/api/report/send") and route is None:
+        if path not in ("/api/config", "/api/links", "/api/test", "/api/invoices", "/api/restart", "/api/lab/test", "/api/lab/update", "/api/report/send", "/api/release/seen") and route is None:
             return self.send_error(404, "Not found")
         data = self.read_json()
         if data is None:
@@ -766,6 +804,12 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self.lab_test_start()
         if path == "/api/lab/update":
             return self.lab_update_start()
+        if path == "/api/release/seen":
+            try:
+                release_seen()
+            except (OSError, yaml.YAMLError):
+                return self.send_error(500, "Release write failed")
+            return self.send_json(200, {"ok": True})
         if path == "/api/invoices":
             return self.create_invoice(data)
         if route is not None:

@@ -17,11 +17,14 @@
 .statusbar .st { font-size:.85rem; padding:4px 10px; border-left:3px solid var(--border); color:var(--muted); }
 .statusbar .st.ok { border-left-color:#3fa34d; }
 .statusbar .st.bad { border-left-color:#d64545; color:var(--text); }
+.ver { color:var(--muted); font-size:.8rem; margin-top:2px; }
+.reltitle { font-weight:600; margin:12px 0 4px; }
+.relitem { padding-left:14px; text-indent:-14px; margin-bottom:3px; }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="Home.html">Gere Lab</a>
+  <div><a class="brand" href="Home.html">Gere Lab</a><div class="ver" id="ver"></div></div>
   <div class="tools">
     <div class="row">
       <button class="btn" id="themeBtn" type="button"></button>
@@ -73,6 +76,16 @@
     <div class="actions">
       <button class="btn ghost" id="rejectCancel" type="button" data-i18n="cancel"></button>
       <button class="btn primary" id="rejectSend" type="button" data-i18n="send"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="releaseModal">
+  <div class="modal">
+    <h3 id="releaseTitle"></h3>
+    <div id="releaseNotes"></div>
+    <div class="actions">
+      <button class="btn primary" id="releaseOk" type="button" data-i18n="releaseOk"></button>
     </div>
   </div>
 </div>
@@ -202,7 +215,7 @@ $("rejectSend").onclick = () => {
   if (id !== null) decide(id, "reject", reason);
 };
 
-document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderStatus(); });
+document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderStatus(); renderRelease(); });
 async function loadMessages() {
   try {
     const r = await fetch("/api/messages", { cache: "no-store" });
@@ -253,6 +266,33 @@ async function loadStatus() {
   } catch (e) { console.error("status load failed:", e); statusDown = true; }
   renderStatus();
 }
+let RELEASE = null;
+function renderRelease() {
+  if (!RELEASE) return;
+  $("ver").textContent = RELEASE.version ? "V " + RELEASE.version : "";
+  $("releaseTitle").textContent = Common.t("releaseUpdated") + (RELEASE.version ? " · V " + RELEASE.version : "");
+  const box = $("releaseNotes"); box.replaceChildren();
+  const notes = RELEASE.notes || {};
+  (notes[document.documentElement.lang] || notes.en || []).forEach(([title, items]) => {
+    box.append(el("div","reltitle",title));
+    items.forEach(i => box.append(el("div","relitem","- " + i)));
+  });
+}
+function closeRelease() {
+  $("releaseModal").classList.remove("open");
+  fetch("/api/release/seen", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(e => console.error("release seen failed:", e));
+}
+$("releaseOk").onclick = closeRelease;
+$("releaseModal").onclick = e => { if (e.target.id === "releaseModal") closeRelease(); };
+async function loadRelease() {
+  try {
+    const r = await fetch("/api/release", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    RELEASE = await r.json();
+    renderRelease();
+    if (RELEASE.show) $("releaseModal").classList.add("open");
+  } catch (e) { console.error("release load failed:", e); }
+}
 Common.init();
 document.getElementById("reportSend").onclick = async () => {
   const desc = document.getElementById("reportDesc").value.trim();
@@ -268,6 +308,7 @@ loadMessages();
 loadInvoices();
 loadReview();
 loadStatus();
+loadRelease();
 setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
 setInterval(loadReview, 10000);

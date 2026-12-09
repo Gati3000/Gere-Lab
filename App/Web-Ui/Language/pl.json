@@ -204,5 +204,7 @@
  "invDirTitle": "Folder faktur",
  "invDirHint": "Gdzie zapisywane są faktury (podfoldery To-Review, Accepted, Rejected). Puste = Gere-Drive/Invoices. Istniejące faktury nie są przenoszone. Faktury nigdy nie są usuwane automatycznie.",
  "invDirLabel": "Ścieżka",
- "invDirNow": "Używany:"
+ "invDirNow": "Używany:",
+ "releaseUpdated": "Wykonano aktualizację",
+ "releaseOk": "OK"
 }

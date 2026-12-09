@@ -205,5 +205,7 @@
  "invDirTitle": "Carpeta de facturas",
  "invDirHint": "Dónde se guardan las facturas (subcarpetas To-Review, Accepted, Rejected). Vacío = Gere-Drive/Invoices. Las facturas existentes no se mueven. Las facturas nunca se borran automáticamente.",
  "invDirLabel": "Ruta",
- "invDirNow": "En uso:"
+ "invDirNow": "En uso:",
+ "releaseUpdated": "Actualización realizada",
+ "releaseOk": "OK"
 }

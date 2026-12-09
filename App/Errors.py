@@ -21,6 +21,10 @@ CODES = {
     "WA-001": "WhatsApp settings are empty",
     "WA-002": "WhatsApp receiver does not answer",
     "WA-003": "WhatsApp signature check failed",
+    "INQ-001": "Message file cannot be read",
+    "INQ-002": "Inquiries failed to start",
+    "INQ-003": "Inquiries cycle failed",
+    "INV-001": "Invoice was not created",
 }
 
 

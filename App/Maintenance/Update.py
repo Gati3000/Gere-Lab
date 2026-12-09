@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from Manifest import PACKAGES, PIP_PACKAGES, SYSTEM_UPGRADE
 from Paths import VENV, is_root, has_sudo
+from Errors import message
 
 
 STEPS = [
@@ -48,11 +49,11 @@ def venv_step():
             return 1
     print("  pip install", flush=True)
     if not run([str(python), "-m", "pip", "install", "-q", *PIP_PACKAGES]):
-        print("  Update failed: pip install", flush=True)
+        print("  " + message("UPD-001", "pip install"), flush=True)
         return 1
     print("  playwright install chromium", flush=True)
     if not run([str(python), "-m", "playwright", "install", "chromium"]):
-        print("  Update failed: playwright install chromium", flush=True)
+        print("  " + message("UPD-001", "playwright install chromium"), flush=True)
         return 1
     return 0
 
@@ -68,7 +69,7 @@ def main():
                 continue
             print("  " + " ".join(step[:2]), flush=True)
             if not run(prefix + [step[0], *APT_OPTS, *step[1:]], env):
-                print("  Update failed: " + " ".join(step), flush=True)
+                print("  " + message("UPD-001", " ".join(step)), flush=True)
                 return 1
     return venv_step()
 

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from WhatsApp.WA_Extractor import extract
 from Paths import DRIVE_MESSAGES
 from Messages import retention_days
+from Errors import message
 
 # V 0.4 Ready
 
@@ -120,7 +121,7 @@ def read_inbox(inbox, settle_seconds=2):
                 continue
             text = path.read_text(encoding="utf-8").strip()
         except (OSError, UnicodeDecodeError) as exc:
-            log.warning("Nie można odczytać %s: %s", path.name, exc)
+            log.warning(message("INQ-001", "%s: %s"), path.name, exc)
             continue
         if not text:
             continue
@@ -143,7 +144,7 @@ def read_drive_messages(seen):
                 continue
             lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError) as exc:
-            log.warning("Nie można odczytać %s: %s", path.name, exc)
+            log.warning(message("INQ-001", "%s: %s"), path.name, exc)
             continue
         keys[path.name] = key
         for line in lines:
@@ -298,7 +299,7 @@ def run_loop():
         cfg = load_config()
         conn = open_db(cfg["db_path"])
     except Exception:
-        log.exception("Błąd startu")
+        log.exception(message("INQ-002"))
         raise SystemExit(1)
     log.info("Start. Inbox: %s, interwał: %ss", cfg["inbox_dir"], cfg["interval_seconds"])
     while not stop.is_set():
@@ -306,7 +307,7 @@ def run_loop():
             cfg = load_config()
             run_once(cfg, conn)
         except Exception:
-            log.exception("Błąd w obiegu, próbuję dalej")
+            log.exception(message("INQ-003", "retrying"))
         stop.wait(cfg["interval_seconds"])
     conn.close()
     log.info("Zatrzymano")
