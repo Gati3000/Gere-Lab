@@ -281,7 +281,8 @@ def lab_python():
 
 
 REPORT_MASK = (
-    (re.compile(r"(?i)\b(token|secret|password|passwd|api[_ -]?key|hmac[_ -]?key|verify[_ -]?token|hasło)\b\s*[:=]\s*\S+"), r"\1=***"),
+    (re.compile(r"(?i)(?<![A-Za-z])(token|secret|password|passwd|api[_ -]?key|hmac[_ -]?key|verify[_ -]?token|hasło)\b\s*[:=]\s*\S+"), r"\1=***"),
+    (re.compile(r"(?i)\bbearer\s+[\w.~+/=-]+"), "bearer ***"),
     (re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b"), "***VIN***"),
     (re.compile(r"\+?\d[\d ]{7,14}\d"), "***TEL***"),
     (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "***EMAIL***"),

@@ -16,6 +16,7 @@ html, body { height:100%; margin:0; }
 body { background:var(--bg); color:var(--text); font-family:system-ui,"Segoe UI",Roboto,sans-serif; display:flex; flex-direction:column; }
 .topbar { display:flex; justify-content:space-between; align-items:flex-start; padding:14px 22px; border-bottom:1px solid var(--border); background:var(--panel); box-shadow:var(--shadow); }
 .brand { font-size:1.54rem; font-weight:700; letter-spacing:.5px; color:inherit; text-decoration:none; }
+.ver { color:var(--muted); font-size:.8rem; margin-top:2px; }
 .tools { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
 .tools .row { display:flex; gap:8px; align-items:center; }
 .btn, select { background:var(--btn); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 14px; font-size:.95rem; font-family:inherit; cursor:pointer; text-decoration:none; display:inline-block; }

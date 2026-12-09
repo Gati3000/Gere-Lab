@@ -19,6 +19,11 @@ const Common = (() => {
     const ls = document.getElementById("langSel"); if (ls) ls.value = lang;
     document.dispatchEvent(new Event("uichange"));
   }
+  async function version() {
+    const v = document.getElementById("ver"); if (!v) return;
+    try { const r = await fetch("/api/release", { cache: "no-store" }); const d = await r.json(); v.textContent = d.version ? "V " + d.version : ""; }
+    catch (e) { console.error("version load failed:", e); }
+  }
   async function init() {
     document.documentElement.setAttribute("data-theme", theme);
     const tb = document.getElementById("themeBtn"), ls = document.getElementById("langSel");
@@ -26,6 +31,7 @@ const Common = (() => {
     if (ls) ls.onchange = async () => { lang = ls.value; put("lang", lang); await load(lang); apply(); };
     await Promise.all([load("en"), load(lang)]);
     apply();
+    version();
   }
   return { t, init };
 })();

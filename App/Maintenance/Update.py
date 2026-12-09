@@ -39,7 +39,7 @@ def run(cmd, env=None, tries=3):
     return False
 
 
-def venv_step():
+def venv_step(prefix=None, env=None):
     python = VENV / "bin" / "python"
     if not python.exists():
         print("  python3 -m venv", flush=True)
@@ -51,6 +51,11 @@ def venv_step():
     if not run([str(python), "-m", "pip", "install", "-q", *PIP_PACKAGES]):
         print("  " + message("UPD-001", "pip install"), flush=True)
         return 1
+    if prefix is not None:
+        print("  playwright install-deps chromium", flush=True)
+        if not run(prefix + [str(python), "-m", "playwright", "install-deps", "chromium"], env):
+            print("  " + message("UPD-001", "playwright install-deps chromium"), flush=True)
+            return 1
     print("  playwright install chromium", flush=True)
     if not run([str(python), "-m", "playwright", "install", "chromium"]):
         print("  " + message("UPD-001", "playwright install chromium"), flush=True)
@@ -71,7 +76,7 @@ def main():
             if not run(prefix + [step[0], *APT_OPTS, *step[1:]], env):
                 print("  " + message("UPD-001", " ".join(step)), flush=True)
                 return 1
-    return venv_step()
+    return venv_step(prefix, env)
 
 
 if __name__ == "__main__":
