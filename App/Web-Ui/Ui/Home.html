@@ -17,11 +17,14 @@
 .statusbar .st { font-size:.85rem; padding:4px 10px; border-left:3px solid var(--border); color:var(--muted); }
 .statusbar .st.ok { border-left-color:#3fa34d; }
 .statusbar .st.bad { border-left-color:#d64545; color:var(--text); }
+.ver { color:var(--muted); font-size:.8rem; margin-top:2px; }
+.reltitle { font-weight:600; margin:12px 0 4px; }
+.relitem { padding-left:14px; text-indent:-14px; margin-bottom:3px; }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="Home.html">Gere Lab</a>
+  <div><a class="brand" href="Home.html">Gere Lab</a><div class="ver" id="ver"></div></div>
   <div class="tools">
     <div class="row">
       <button class="btn" id="themeBtn" type="button"></button>
@@ -36,6 +39,7 @@
       <a class="btn" href="Index.html" data-i18n="links"></a>
       <a class="btn" href="Shipment.html" data-i18n="shipment"></a>
       <a class="btn" href="Instruction.html" data-i18n="instruction"></a>
+      <button class="btn" id="reportBtn" type="button" data-i18n="reportBtn"></button>
     </div>
   </div>
 </header>
@@ -46,6 +50,14 @@
     <div class="statusbar" id="status"></div>
     <div class="content" id="messages"></div>
   </section>
+  <div class="col">
+  <section class="window">
+    <h2><span data-i18n="review"></span><span id="revCount"></span></h2>
+    <div class="content" id="review">
+      <div class="empty" id="revError" hidden data-i18n="reviewError"></div>
+      <div id="reviewList"></div>
+    </div>
+  </section>
   <section class="window">
     <h2><span data-i18n="invoices"></span><span id="invCount"></span></h2>
     <div class="content" id="invoices">
@@ -53,6 +65,7 @@
       <div id="invoiceList"></div>
     </div>
   </section>
+  </div>
 </main>
 
 <div class="modal-bg" id="rejectModal">
@@ -67,12 +80,34 @@
   </div>
 </div>
 
+<div class="modal-bg" id="releaseModal">
+  <div class="modal">
+    <h3 id="releaseTitle"></h3>
+    <div id="releaseNotes"></div>
+    <div class="actions">
+      <button class="btn primary" id="releaseOk" type="button" data-i18n="releaseOk"></button>
+    </div>
+  </div>
+</div>
+
+<div id="reportBox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;align-items:center;justify-content:center;padding:16px">
+  <section class="window" style="width:min(640px,100%);height:min(600px,90vh);display:flex;flex-direction:column">
+    <h2 data-i18n="reportTitle"></h2>
+    <div class="content" style="flex:1;display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;flex:1"><span data-i18n="reportDescLabel"></span><textarea id="reportDesc" style="flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font:inherit"></textarea></label>
+      <p id="reportStatus" style="margin:0;color:var(--muted)"></p>
+      <div class="row" style="width:100%;justify-content:space-between"><button class="btn primary" id="reportSend" type="button" data-i18n="reportSend"></button><button class="btn" id="reportClose" type="button" data-i18n="reportClose"></button></div>
+    </div>
+  </section>
+</div>
 <script src="../Bin/Common.js"></script>
 <script>
 const MESSAGES = [];
 let INVOICES = [];
 let lastInvoices = "";
 let lastMessages = "";
+let REVIEW = [];
+let lastReview = "";
 let STATUS = null;
 let statusDown = false;
 let rejectId = null;
@@ -132,6 +167,34 @@ async function loadInvoices() {
   } catch (e) { console.error("invoices load failed:", e); $("invError").hidden = false; }
 }
 
+function renderReview() {
+  const box = $("reviewList"); box.replaceChildren();
+  $("revCount").textContent = REVIEW.length ? " (" + REVIEW.length + ")" : "";
+  if (!REVIEW.length) { box.append(el("div","empty",Common.t("noReview"))); return; }
+  REVIEW.forEach(r => {
+    const card = el("div","card"), dl = el("dl"), ref = el("div","ref");
+    ref.append(el("span","","#" + r.id), el("span","",localTime(r.time, true)));
+    [["reviewContact", r.contact || "-"],
+     ["reviewCar", [r.car, r.vin].filter(Boolean).join(" · ") || "-"],
+     ["reviewRequest", r.request || "-"],
+     ["reviewReason", Common.t(r.key)]].forEach(([k, v]) => {
+      dl.append(el("dt","",Common.t(k)), el("dd","",v));
+    });
+    card.append(ref, dl); box.append(card);
+  });
+}
+
+async function loadReview() {
+  try {
+    const r = await fetch("/api/review", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const next = (await r.json()).review || [];
+    $("revError").hidden = true;
+    const sig = JSON.stringify(next);
+    if (sig !== lastReview) { lastReview = sig; REVIEW = next; renderReview(); }
+  } catch (e) { console.error("review load failed:", e); $("revError").hidden = false; }
+}
+
 async function decide(id, action, reason) {
   try {
     const r = await fetch("/api/invoices/" + encodeURIComponent(id) + "/" + action, {
@@ -152,7 +215,7 @@ $("rejectSend").onclick = () => {
   if (id !== null) decide(id, "reject", reason);
 };
 
-document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderStatus(); });
+document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderStatus(); renderRelease(); });
 async function loadMessages() {
   try {
     const r = await fetch("/api/messages", { cache: "no-store" });
@@ -203,12 +266,52 @@ async function loadStatus() {
   } catch (e) { console.error("status load failed:", e); statusDown = true; }
   renderStatus();
 }
+let RELEASE = null;
+function renderRelease() {
+  if (!RELEASE) return;
+  $("ver").textContent = RELEASE.version ? "V " + RELEASE.version : "";
+  $("releaseTitle").textContent = Common.t("releaseUpdated") + (RELEASE.version ? " · V " + RELEASE.version : "");
+  const box = $("releaseNotes"); box.replaceChildren();
+  const notes = RELEASE.notes || {};
+  (notes[document.documentElement.lang] || notes.en || []).forEach(([title, items]) => {
+    box.append(el("div","reltitle",title));
+    items.forEach(i => box.append(el("div","relitem","- " + i)));
+  });
+}
+function closeRelease() {
+  $("releaseModal").classList.remove("open");
+  fetch("/api/release/seen", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(e => console.error("release seen failed:", e));
+}
+$("releaseOk").onclick = closeRelease;
+$("releaseModal").onclick = e => { if (e.target.id === "releaseModal") closeRelease(); };
+async function loadRelease() {
+  try {
+    const r = await fetch("/api/release", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    RELEASE = await r.json();
+    renderRelease();
+    if (RELEASE.show) $("releaseModal").classList.add("open");
+  } catch (e) { console.error("release load failed:", e); }
+}
 Common.init();
+document.getElementById("reportSend").onclick = async () => {
+  const desc = document.getElementById("reportDesc").value.trim();
+  const status = document.getElementById("reportStatus");
+  if (!desc) { status.textContent = Common.t("reportEmpty"); return; }
+  status.textContent = Common.t("reportSending");
+  const r = await fetch("/api/report/send", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({description: desc})});
+  if (r.ok) { document.getElementById("reportDesc").value = ""; status.textContent = ""; } else { status.textContent = Common.t(r.status === 429 ? "reportWait" : "reportFail"); }
+};
+document.getElementById("reportBtn").onclick = () => { document.getElementById("reportStatus").textContent = ""; document.getElementById("reportBox").style.display = "flex"; };
+document.getElementById("reportClose").onclick = () => { document.getElementById("reportBox").style.display = "none"; };
 loadMessages();
 loadInvoices();
+loadReview();
 loadStatus();
+loadRelease();
 setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
+setInterval(loadReview, 10000);
 setInterval(loadStatus, 10000);
 </script>
 </body>

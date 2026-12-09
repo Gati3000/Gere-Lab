@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import Clients
 import Invoices
 from Inquiries import load_config, open_db, now
+from Errors import message
 
 # V 0.4 Ready
 
@@ -58,7 +59,7 @@ def run_once(conn):
                 items, client_id=client_id, contact=row["contact"] or "",
                 inquiry_id=row["id"], note=f"VIN {row['vin']}. Brak ceny.", source="invoicer")
         except (ValueError, OSError) as exc:
-            log.warning("Zapytanie %s: faktura nie powstała: %s", row["id"], exc)
+            log.warning(message("INV-001", "inquiry %s: %s"), row["id"], exc)
             continue
         conn.execute("UPDATE inquiries SET status = 'invoiced', updated_at = ? WHERE id = ?", (now(), row["id"]))
         conn.commit()

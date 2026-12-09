@@ -74,7 +74,7 @@ def check_environment():
     v = python_version()
     text = "Python " + ".".join(str(n) for n in v)
     if v < (3, 7):
-        add("FAIL", "Error 01: " + text + " is too old (3.7 is the minimum)", "install a newer python3")
+        add("FAIL", "LAB-001: " + text + " is too old (3.7 is the minimum)", "install a newer python3")
     elif v < (3, 10):
         add("WARN", text + " (3.10 or newer is recommended)")
     else:
@@ -89,7 +89,7 @@ def check_packages():
         return
     missing = [p for p in PACKAGES if not quiet(["dpkg", "-s", p])]
     if missing:
-        add("FAIL", "Error 02: Missing apt packages: " + ", ".join(missing), "apt-get install -y " + " ".join(missing))
+        add("FAIL", "LAB-002: Missing apt packages: " + ", ".join(missing), "apt-get install -y " + " ".join(missing))
     else:
         add("OK", "apt packages: " + ", ".join(PACKAGES))
 
@@ -97,11 +97,11 @@ def check_packages():
 def check_venv():
     python = VENV / "bin" / "python"
     if not python.exists():
-        add("FAIL", f"Error 03: {VENV} does not exist", "python3 " + str(UPDATE))
+        add("FAIL", f"LAB-003: {VENV} does not exist", "python3 " + str(UPDATE))
         return
     missing = [p for p in PIP_PACKAGES if not quiet([str(python), "-m", "pip", "show", p])]
     if missing:
-        add("FAIL", "Error 03: Missing pip packages in .venv: " + ", ".join(missing), "python3 " + str(UPDATE))
+        add("FAIL", "LAB-003: Missing pip packages in .venv: " + ", ".join(missing), "python3 " + str(UPDATE))
     else:
         add("OK", ".venv with " + ", ".join(PIP_PACKAGES))
 
@@ -112,18 +112,18 @@ def check_fonts():
     if all((system / n).is_file() for n in names) or all((FONTS / n).is_file() for n in names):
         add("OK", "DejaVu fonts")
     else:
-        add("FAIL", "Error 02: DejaVu fonts not found", "apt-get install -y fonts-dejavu-core")
+        add("FAIL", "LAB-002: DejaVu fonts not found", "apt-get install -y fonts-dejavu-core")
 
 
 def check_repo():
     needed = [MAIN, MANIFEST, UPDATE, MAINTENANCE / "Lab", WHATSAPP_BUSINESS, WA_BRIDGE, INQUIRIES, INVOICER, WEB_UI_UI / "Home.html"]
     missing = [str(p.relative_to(ROOT)) for p in needed if not p.is_file()]
     if missing:
-        add("FAIL", "Error 04: Missing files: " + ", ".join(missing), f"git -C {ROOT} checkout -- " + " ".join(missing))
+        add("FAIL", "LAB-004: Missing files: " + ", ".join(missing), f"git -C {ROOT} checkout -- " + " ".join(missing))
     else:
         add("OK", "Repo files")
     if not shutil.which("git") or not (ROOT / ".git").exists():
-        add("WARN", "Error 04: Not a git repository")
+        add("WARN", "LAB-004: Not a git repository")
         return
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
     version = git("log", "-1", "--format=%s")
@@ -138,11 +138,11 @@ def check_lab_command():
     lab = MAINTENANCE / "Lab"
     found = shutil.which("Lab")
     if not found:
-        add("FAIL", "Error 05: Command Lab not found in PATH", "python3 " + str(APP / "Launcher" / "Launcher.py"))
+        add("FAIL", "LAB-005: Command Lab not found in PATH", "python3 " + str(APP / "Launcher" / "Launcher.py"))
     elif Path(found).resolve() != lab.resolve():
-        add("WARN", "Error 05: Command Lab points to " + str(Path(found).resolve()))
+        add("WARN", "LAB-005: Command Lab points to " + str(Path(found).resolve()))
     elif not os.access(str(lab), os.X_OK):
-        add("FAIL", "Error 05: Lab is not executable", "chmod +x " + str(lab))
+        add("FAIL", "LAB-005: Lab is not executable", "chmod +x " + str(lab))
     else:
         add("OK", "Command Lab")
 
@@ -150,12 +150,12 @@ def check_lab_command():
 def check_config():
     files = sorted(USER.glob("*.yml")) if USER.is_dir() else []
     if not files:
-        add("WARN", "Error 06: No yml files in " + str(USER))
+        add("WARN", "LAB-006: No yml files in " + str(USER))
         return
     try:
         import yaml
     except ImportError:
-        add("WARN", "Error 03: yaml module not available, config files not parsed", "run Lab verify, it uses .venv")
+        add("WARN", "LAB-003: yaml module not available, config files not parsed", "run Lab verify, it uses .venv")
         return
     bad = []
     for f in files:
@@ -164,7 +164,7 @@ def check_config():
         except (OSError, yaml.YAMLError):
             bad.append(f.name)
     if bad:
-        add("FAIL", "Error 06: Config files do not parse: " + ", ".join(bad), "edit the file in " + str(USER))
+        add("FAIL", "LAB-006: Config files do not parse: " + ", ".join(bad), "edit the file in " + str(USER))
     else:
         add("OK", "Config files: " + ", ".join(f.name for f in files))
 
@@ -174,9 +174,9 @@ def check_dirs():
         if label == "User" and not path.exists():
             continue
         if not path.is_dir():
-            add("FAIL", f"Error 07: {label} folder missing: {path}", "python3 " + str(APP / "Launcher" / "Launcher.py"))
+            add("FAIL", f"LAB-007: {label} folder missing: {path}", "python3 " + str(APP / "Launcher" / "Launcher.py"))
         elif not os.access(str(path), os.W_OK):
-            add("FAIL", f"Error 07: {label} folder is not writable: {path}", f"chown -R $(id -un) {path}")
+            add("FAIL", f"LAB-007: {label} folder is not writable: {path}", f"chown -R $(id -un) {path}")
         else:
             add("OK", f"{label} folder writable")
 
@@ -191,7 +191,7 @@ def check_crlf():
         except OSError:
             pass
     if bad:
-        add("FAIL", "Error 08: CRLF line endings in: " + ", ".join(str(f.relative_to(ROOT)) for f in bad),
+        add("FAIL", "LAB-008: CRLF line endings in: " + ", ".join(str(f.relative_to(ROOT)) for f in bad),
             "sed -i 's/\\r$//' " + " ".join(str(f) for f in bad))
     else:
         add("OK", "Line endings (LF)")
@@ -216,20 +216,20 @@ def check_running():
     if http_status(f"http://127.0.0.1:{WEB_PORT}/Ui/Home.html") == 200:
         add("OK", f"Panel answers on port {WEB_PORT}")
     else:
-        add("FAIL", f"Error 09: Panel does not answer on port {WEB_PORT}", f"Lab restart (log: {run_dir / 'lab.log'})")
+        add("FAIL", f"WEB-001: Panel does not answer on port {WEB_PORT}", f"Lab restart (log: {run_dir / 'lab.log'})")
     try:
         bridge = (read_yaml(WEB_CONFIG).get("whatsapp") or {}).get("bridge") or {}
     except Exception:
         bridge = {}
     if bridge.get("enabled") is True:
         if not (os.environ.get("WHATSAPP_BRIDGE_HMAC_KEY") or bridge.get("hmac_key")):
-            add("FAIL", "Error 56: Bridge is enabled but hmac_key is empty", "fill it in Settings (WhatsApp)")
+            add("FAIL", "WA-001: Bridge is enabled but hmac_key is empty", "fill it in Settings (WhatsApp)")
         else:
             bridge_port = int(bridge.get("port") or 8082)
             if http_status(f"http://127.0.0.1:{bridge_port}/") is not None:
                 add("OK", f"Bridge receiver answers on port {bridge_port}")
             else:
-                add("FAIL", f"Error 57: Bridge receiver does not answer on port {bridge_port}", f"Lab restart (log: {run_dir / 'lab.log'})")
+                add("FAIL", f"WA-002: Bridge receiver does not answer on port {bridge_port}", f"Lab restart (log: {run_dir / 'lab.log'})")
     try:
         cloud = (read_yaml(WEB_CONFIG).get("whatsapp") or {}).get("cloud_api") or {}
     except Exception:
@@ -238,20 +238,20 @@ def check_running():
         keys = (("verify_token", "WHATSAPP_VERIFY_TOKEN"), ("app_secret", "WHATSAPP_APP_SECRET"))
         empty = [k for k, env in keys if not (os.environ.get(env) or cloud.get(k))]
         if empty:
-            add("FAIL", "Error 56: Cloud API is enabled but empty: " + ", ".join(empty), "fill them in Settings (WhatsApp)")
+            add("FAIL", "WA-001: Cloud API is enabled but empty: " + ", ".join(empty), "fill them in Settings (WhatsApp)")
             return
         port = int(cloud.get("port") or 8081)
         if http_status(f"http://127.0.0.1:{port}/") is not None:
             add("OK", f"Webhook answers on port {port}")
         else:
-            add("FAIL", f"Error 57: Webhook does not answer on port {port}", f"Lab restart (log: {run_dir / 'lab.log'})")
+            add("FAIL", f"WA-002: Webhook does not answer on port {port}", f"Lab restart (log: {run_dir / 'lab.log'})")
 
 
 def check_libcrypt():
     try:
         ctypes.CDLL("libcrypt.so.1")
     except OSError:
-        add("WARN", "Error 10: libcrypt.so.1 not found, Lab remove cannot verify the root password", "apt-get install -y libcrypt1")
+        add("WARN", "LAB-009: libcrypt.so.1 not found, Lab remove cannot verify the root password", "apt-get install -y libcrypt1")
     else:
         add("OK", "libcrypt")
 
@@ -266,7 +266,7 @@ def check_wsl():
         if quiet(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", task], 30):
             add("OK", "Autostart with Windows is on")
         else:
-            add("WARN", "Error 13: Autostart with Windows is off", "Lab autostart on")
+            add("WARN", "LAB-011: Autostart with Windows is off", "Lab autostart on")
     if shutil.which("wslinfo"):
         try:
             mode = subprocess.run(["wslinfo", "--networking-mode"], capture_output=True, text=True, timeout=10).stdout.strip()
@@ -279,7 +279,7 @@ def check_wsl():
 def check_timezone():
     name = time.strftime("%Z") or "?"
     if name == "UTC":
-        add("WARN", "Error 11: Time zone is UTC, message days and retention follow it", "set the container time zone, e.g. timedatectl set-timezone Europe/Madrid (Docker: TZ variable)")
+        add("WARN", "LAB-010: Time zone is UTC, message days and retention follow it", "set the container time zone, e.g. timedatectl set-timezone Europe/Madrid (Docker: TZ variable)")
     else:
         add("OK", "Time zone " + name)
 
@@ -288,12 +288,12 @@ def check_message_dirs():
     active = DRIVE / "Messages"
     for other in (ROOT / "Database" / "Messages", ROOT.parent / "Gere-Drive" / "Messages"):
         if other.resolve() != active.resolve() and any(other.glob("*.jsonl")):
-            add("WARN", f"Error 12: Messages in {other} are not used, active folder is {active}", f"move them: mv -n {other}/*.jsonl {active}/")
+            add("WARN", f"DRV-001: Messages in {other} are not used, active folder is {active}", f"move them: mv -n {other}/*.jsonl {active}/")
 
 
 def check_exposure():
     if WEB_HOST not in ("127.0.0.1", "localhost"):
-        add("WARN", f"Error 14: Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
+        add("WARN", f"WEB-002: Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
 
 
 def free_port():
@@ -367,18 +367,18 @@ def check_pipeline():
         )
         for name, port, path, body, header, good, msg_id in tests:
             if not wait_port(port):
-                add("FAIL", f"Error 57: {name} did not start in the test run", f"python3 {WHATSAPP_BUSINESS if port == cloud_port else WA_BRIDGE}")
+                add("FAIL", f"WA-002: {name} did not start in the test run", f"python3 {WHATSAPP_BUSINESS if port == cloud_port else WA_BRIDGE}")
                 continue
             url = f"http://127.0.0.1:{port}{path}"
             if post_signed(url, body, header, "bad") != 403:
-                add("FAIL", f"Error 58: {name} accepted a message with a wrong signature")
+                add("FAIL", f"WA-003: {name} accepted a message with a wrong signature")
                 continue
             code = post_signed(url, body, header, good)
             saved = any(msg_id in f.read_text(encoding="utf-8") for f in (tmp / "Drive" / "Messages").glob("*.jsonl"))
             if code == 200 and saved:
                 add("OK", f"{name} saves a signed test message")
             else:
-                add("FAIL", f"Error 58: {name} did not save a signed test message (HTTP {code}, saved: {saved})", "run the receiver by hand and read its output")
+                add("FAIL", f"WA-003: {name} did not save a signed test message (HTTP {code}, saved: {saved})", "run the receiver by hand and read its output")
     finally:
         for proc in procs:
             proc.terminate()

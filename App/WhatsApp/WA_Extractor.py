@@ -360,6 +360,35 @@ def _vin_region(vin):
     return "OTHER"
 
 
+_WMI = {
+    "1G1": "Chevrolet", "1GC": "Chevrolet", "1GN": "Chevrolet", "2G1": "Chevrolet",
+    "1GT": "GMC", "1GK": "GMC", "1G6": "Cadillac", "1GY": "Cadillac",
+    "1FA": "Ford", "1FB": "Ford", "1FC": "Ford", "1FD": "Ford", "1FM": "Ford", "1FT": "Ford",
+    "2FM": "Ford", "3FA": "Ford", "1LN": "Lincoln", "1ME": "Mercury",
+    "1C3": "Chrysler", "1C4": "Chrysler", "2C3": "Chrysler", "1C6": "Ram", "3C6": "Ram",
+    "1D7": "Dodge", "1B3": "Dodge", "2B3": "Dodge", "1J4": "Jeep", "1J8": "Jeep",
+    "5YJ": "Tesla", "7SA": "Tesla", "3VW": "Volkswagen",
+    "WAU": "Audi", "WUA": "Audi", "TRU": "Audi", "WAP": "Alpina", "WMW": "Mini",
+    "WP0": "Porsche", "WP1": "Porsche", "WF0": "Ford", "WME": "Smart",
+    "VF1": "Renault", "VF3": "Peugeot", "VF7": "Citroen", "VR1": "DS",
+    "VSS": "Seat", "TMB": "Skoda", "ZFA": "Fiat", "ZAR": "Alfa Romeo", "ZAM": "Maserati",
+    "ZFF": "Ferrari", "ZHW": "Lamborghini", "SAJ": "Jaguar", "SAL": "Land Rover",
+    "SCC": "Lotus", "SCA": "Rolls-Royce", "SCF": "Aston Martin", "UU1": "Dacia",
+}
+
+_WMI_2 = {
+    "1G": "General Motors", "2G": "General Motors", "3G": "General Motors",
+    "1F": "Ford", "2F": "Ford", "3F": "Ford", "1C": "Chrysler", "2C": "Chrysler", "3C": "Chrysler",
+    "WB": "BMW", "WD": "Mercedes-Benz", "WV": "Volkswagen", "W0": "Opel", "YV": "Volvo",
+    "JT": "Toyota", "JN": "Nissan", "JH": "Honda", "JM": "Mazda", "JS": "Suzuki", "JF": "Subaru",
+    "KM": "Hyundai", "KN": "Kia",
+}
+
+
+def _vin_brand(vin):
+    return _WMI.get(vin[:3]) or _WMI_2.get(vin[:2])
+
+
 def _is_noise(token, brand, n, end):
     if token in _NOISE or re.fullmatch(_YEAR_TOKEN, token):
         return True
@@ -514,6 +543,7 @@ def _details(text, vins):
     doors_m = _DOORS.search(n)
     return {
         "vin_region": None,
+        "vin_brand": None,
         "references": _references(work),
         "brand": brand,
         "model": model,
@@ -588,6 +618,7 @@ def extract(text):
     vin = vins[0]
     result["vin"] = vin
     result["vin_region"] = _vin_region(vin)
+    result["vin_brand"] = _vin_brand(vin)
     result["request_text"] = _clean_request(text, vin)
 
     if _FORBIDDEN & set(vin):
@@ -601,7 +632,7 @@ def extract(text):
         return result
 
     result["vin_check"] = "us-checksum" if vin[0] in "12345" else "format"
-    if result["vin_check"] == "format" and (vin[0] == "0" or vin[9] not in _YEAR_CODES):
+    if result["vin_check"] == "format" and vin[0] == "0":
         result["needs_human"] = True
         result["reason"] = "VIN spoza USA ma nieprawidłowy format"
         return result

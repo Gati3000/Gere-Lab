@@ -172,7 +172,7 @@ lab_branch() {
 
 update_failed() {
     local was_running="$1" reason="$2"
-    echo "$(date '+%F %T') Error 15: update failed: $reason" >> "$(log_target)"
+    echo "$(date '+%F %T') UPD-001: update failed: $reason" >> "$(log_target)"
     [[ "$was_running" -eq 1 ]] || return 0
     if [[ -t 0 ]]; then
         ask_yes_no "Start Gere-Lab anyway? y/n " || return 0
@@ -191,7 +191,7 @@ lab_update() {
         *)   echo "Nieznana opcja: $1 (użyj -m dla $MAIN_BRANCH albo -b dla $BETA_BRANCH)." >&2; return 1 ;;
     esac
 
-    drive_sync || echo "Error 16: Error 16: Uwaga: Gere-Drive nie zostało zaktualizowane." >&2
+    drive_sync || echo "DRV-002: Gere-Drive was not updated." >&2
 
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "Błąd: $REPO_DIR nie jest repozytorium git." >&2
@@ -476,6 +476,24 @@ lab_autostart() {
 
 
 
+lab_troubleshoot() {
+    local last
+    lab_branch
+    last="$(ls -1t "$USER_DIR"/Logs/Log_Verify_*.log 2>/dev/null | head -n 1)"
+    echo "--- Verify ---"
+    if [[ -n "$last" ]]; then
+        grep -E "FAIL|WARN|fix:" "$last" | tail -n 20
+    else
+        echo "No Verify log, run: Lab verify"
+    fi
+    echo "--- Errors in lab.log ---"
+    if [[ -f "$LOG_FILE" ]]; then
+        grep -E "[A-Z]{2,3}-[0-9]{3}:" "$LOG_FILE" | tail -n 20
+    else
+        echo "No lab.log"
+    fi
+}
+
 lab_help() {
     cat << HELP
 Użycie: Lab <komenda>
@@ -493,6 +511,7 @@ Użycie: Lab <komenda>
   drive           zaktualizuj Gere-Drive (jeśli pobrane)
   autostart       on|off|status: start z Windowsem (tylko WSL)
   log             on|off|status: zapis lab.log (off wyłącza)
+  troubleshoot, -t  branch, last Verify problems and error codes from lab.log
   help,  -h       ta pomoc
 HELP
 }
@@ -515,6 +534,7 @@ main() {
         drive)     drive_sync ;;
         autostart) lab_autostart "${2:-status}" ;;
         log)       lab_log "${2:-status}" ;;
+        troubleshoot|-t) lab_troubleshoot ;;
         help|-h|"") lab_help ;;
         *) echo "Nieznana komenda: $1" >&2; lab_help; return 1 ;;
     esac
