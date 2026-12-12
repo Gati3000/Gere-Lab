@@ -33,6 +33,13 @@ class TestWAExtractor(unittest.TestCase):
         self.assertTrue(r["needs_human"])
         self.assertIsNone(r["vin"])
 
+    def test_greeting_removed_per_message(self):
+        r = extract("Hola, necesito pastillas de freno delanteras para un Seat Leon 2018\nBuenos dias compañero, necesito discos de freno delanteros BMW M3 " + BMW)
+        text = r["request_text"].lower()
+        self.assertNotIn("buenos", text)
+        self.assertNotIn("compañero", text)
+        self.assertFalse(text.startswith("hola"))
+
     def test_no_vin(self):
         r = extract("necesito pastillas de freno delanteras para un Seat Leon 2018")
         self.assertIsNone(r["vin"])

@@ -59,7 +59,7 @@
  "waHost": "Host",
  "waPort": "Puerto",
  "waPath": "Ruta del webhook",
- "langLabel": "Idioma",
+ "langLabel": "Language / Język",
  "repTitle": "Informes de errores",
  "repHint": "Correo diario con los informes",
  "repHost": "Servidor SMTP",
@@ -217,5 +217,17 @@
  "releaseOk": "OK",
   "reportDone": "El error se ha enviado",
   "partLinks": "Piezas más baratas",
-  "partLinksEmpty": "Aquí aparecerán los enlaces a las piezas."
+  "partLinksEmpty": "Aquí aparecerán los enlaces a las piezas.",
+  "clients": "Clientes",
+  "clientsTitle": "Clientes",
+  "noClients": "Aún no hay clientes.",
+  "clientsFailed": "No se pudieron cargar los clientes.",
+  "clientCompany": "Empresa",
+  "clientPhone": "WhatsApp",
+  "clientEmail": "Correo",
+  "clientStatus": "Estado",
+  "clientCreated": "Creado",
+  "clientAddress": "Dirección",
+  "clientPurchases": "Compras",
+  "clientShipments": "Envíos"
 }

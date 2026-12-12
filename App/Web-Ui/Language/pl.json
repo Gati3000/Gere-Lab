@@ -58,7 +58,7 @@
  "waHost": "Host",
  "waPort": "Port",
  "waPath": "Ścieżka webhooka",
- "langLabel": "Język",
+ "langLabel": "Language / Język",
  "repTitle": "Zgłoszenia błędów",
  "repHint": "Dzienny mail ze zgłoszeniami",
  "repHost": "Serwer SMTP",
@@ -217,5 +217,17 @@
   "reportEmpty": "Najpierw opisz, co się stało.",
   "reportDone": "Błąd został zgłoszony",
   "partLinks": "Najtańsze części",
-  "partLinksEmpty": "Tu pojawią się linki do części."
+  "partLinksEmpty": "Tu pojawią się linki do części.",
+  "clients": "Klienci",
+  "clientsTitle": "Klienci",
+  "noClients": "Brak klientów.",
+  "clientsFailed": "Nie udało się wczytać klientów.",
+  "clientCompany": "Firma",
+  "clientPhone": "WhatsApp",
+  "clientEmail": "E-mail",
+  "clientStatus": "Status",
+  "clientCreated": "Utworzono",
+  "clientAddress": "Adres",
+  "clientPurchases": "Zakupy",
+  "clientShipments": "Przesyłki"
 }

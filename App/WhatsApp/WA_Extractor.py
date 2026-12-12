@@ -75,7 +75,8 @@ def _clean_request(text, vin):
     if vin:
         pattern = r"(?:\bvin\b\s*[:=\-]?\s*)?" + r"[ \-.]{0,2}".join(re.escape(c) for c in vin)
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
-    text = _GREETING.sub("", " ".join(text.split()))
+    lines = (_GREETING.sub("", " ".join(line.split())) for line in text.split("\n"))
+    text = " ".join(line for line in lines if line)
     return text.strip(" :;,.-")
 
 

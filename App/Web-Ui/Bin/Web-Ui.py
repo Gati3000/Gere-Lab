@@ -12,6 +12,7 @@ from Errors import message as error_message
 sys.path.insert(0, str(BIN))
 import Invoices
 import Inquiries
+import Clients
 import sqlite3
 
 # V 0.4 Ready
@@ -366,6 +367,24 @@ def logs_for_digest():
     return text
 
 
+def plain_text(value):
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(x) for x in value)
+    return "" if value is None else str(value)
+
+
+def clients_view():
+    out = []
+    for client_id in Clients.list_ids():
+        client = Clients.read_client(client_id)
+        if client is None:
+            continue
+        addresses = [", ".join(plain_text(v) for v in a.values() if v not in (None, "") and not isinstance(v, bool)) for a in Clients.read_addresses(client_id)]
+        out.append({"id": client_id, "client": {k: plain_text(v) for k, v in client.items()}, "addresses": addresses,
+                    "purchases": len(Clients.read_purchases(client_id)), "shipments": len(Clients.read_shipments(client_id))})
+    return out
+
+
 def rejections_text():
     lines = [f"{i.get('id', '')} | {i.get('decided', '')} | {i.get('reject_reason', '')}" for i in Invoices.list_invoices("rejected")[:50] if i.get("reject_reason")]
     text = "\n".join(lines)
@@ -654,6 +673,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_error(500, "Links read failed")
         if urllib.parse.urlparse(self.path).path == "/api/report":
             return self.send_json(200, {"text": report_text()})
+        if urllib.parse.urlparse(self.path).path == "/api/clients":
+            try:
+                return self.send_json(200, {"clients": clients_view()})
+            except (OSError, yaml.YAMLError):
+                return self.send_error(500, "Clients read failed")
         if urllib.parse.urlparse(self.path).path == "/api/parts":
             try:
                 return self.send_json(200, {"parts": Inquiries.parts_list()})

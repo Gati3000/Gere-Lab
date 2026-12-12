@@ -59,7 +59,7 @@
  "waHost": "Host",
  "waPort": "Port",
  "waPath": "Webhook path",
- "langLabel": "Language",
+ "langLabel": "Language / Język",
  "repTitle": "Bug reports",
  "repHint": "Daily mail with reports",
  "repHost": "SMTP server",
@@ -217,5 +217,17 @@
  "releaseOk": "OK",
   "reportDone": "The bug has been reported",
   "partLinks": "Cheapest parts",
-  "partLinksEmpty": "Links to parts will appear here."
+  "partLinksEmpty": "Links to parts will appear here.",
+  "clients": "Clients",
+  "clientsTitle": "Clients",
+  "noClients": "No clients yet.",
+  "clientsFailed": "Clients could not be loaded.",
+  "clientCompany": "Company",
+  "clientPhone": "WhatsApp",
+  "clientEmail": "Email",
+  "clientStatus": "Status",
+  "clientCreated": "Created",
+  "clientAddress": "Address",
+  "clientPurchases": "Purchases",
+  "clientShipments": "Shipments"
 }

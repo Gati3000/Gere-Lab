@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gere Lab - Clients</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="Themes.css">
+</head>
+<body>
+<header class="topbar">
+  <div><a class="brand" href="Home.html">Gere Lab</a><div class="ver" id="ver"></div></div>
+  <div class="tools">
+    <div class="row">
+      <button class="btn" id="themeBtn" type="button"></button>
+      <select id="langSel" aria-label="Language" style="display:none">
+        <option value="pl">Polski</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+      </select>
+      <a class="btn" href="Home.html" data-i18n="home"></a>
+    </div>
+    <div class="row">
+      <a class="btn" href="Settings.html" data-i18n="settings"></a>
+      <a class="btn" href="Instruction.html" data-i18n="instruction"></a>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="window">
+    <h2 class="head"><span><span data-i18n="clientsTitle"></span><span id="cliCount"></span></span></h2>
+    <div class="content" id="clients"></div>
+  </section>
+</main>
+<script src="../Bin/Common.js"></script>
+<script>
+let CLIENTS = [];
+let FAILED = false;
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function renderClients() {
+  const box = document.getElementById("clients"); box.replaceChildren();
+  document.getElementById("cliCount").textContent = CLIENTS.length ? " (" + CLIENTS.length + ")" : "";
+  if (FAILED) { box.append(el("div", "empty", Common.t("clientsFailed"))); return; }
+  if (!CLIENTS.length) { box.append(el("div", "empty", Common.t("noClients"))); return; }
+  CLIENTS.forEach(c => {
+    const row = el("div", "block"), cl = c.client;
+    row.append(el("div", "name", "#" + c.id + " · " + ([cl.name, cl.surname].filter(Boolean).join(" ") || "-")));
+    [["clientCompany", cl.company], ["clientPhone", cl.whatsapp], ["clientEmail", cl.email], ["clientStatus", cl.status],
+     ["clientCreated", cl.created], ["clientAddress", (c.addresses || []).join(" | ")],
+     ["clientPurchases", String(c.purchases)], ["clientShipments", String(c.shipments)]].forEach(([k, v]) => {
+      if (v) row.append(el("div", "desc", Common.t(k) + ": " + v));
+    });
+    box.append(row);
+  });
+}
+async function loadClients() {
+  try {
+    const r = await fetch("/api/clients", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    CLIENTS = (await r.json()).clients || [];
+    FAILED = false;
+  } catch (e) { console.error("clients load failed:", e); FAILED = true; }
+  renderClients();
+}
+document.addEventListener("uichange", renderClients);
+Common.init();
+loadClients();
+</script>
+</body>
+</html>

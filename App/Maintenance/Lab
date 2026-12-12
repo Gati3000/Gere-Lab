@@ -494,6 +494,16 @@ lab_troubleshoot() {
     fi
 }
 
+lab_backup() {
+    local Backup_Py
+    Backup_Py="$(dirname "$VERIFY_PY")/Backup.py"
+    if [[ ! -f "$Backup_Py" ]]; then
+        echo "Backup.py does not exist yet." >&2
+        return 1
+    fi
+    "$(venv_python)" "$Backup_Py" "$@"
+}
+
 lab_help() {
     cat << HELP
 Usage: Lab <command>
@@ -506,6 +516,7 @@ Usage: Lab <command>
   update -b       same for branch $BETA_BRANCH (testing)
   branch          show current branch and version
   verify          check installation and operation (--quick: fast test)
+  backup          encrypted backup of messages, clients, invoices and database (backup restore <file>: unpack to a new folder)
   remove, -rm     remove Gere-Lab (root: password, non-root: confirm with a word)
   setup           first-time setup (welcome, packages, Gere-Drive, prompt)
   drive           update Gere-Drive (if downloaded)
@@ -530,13 +541,14 @@ main() {
         update)    lab_update "${2:-}" ;;
         branch)    lab_branch ;;
         verify)    lab_verify "${@:2}" ;;
+        backup)    lab_backup "${@:2}" ;;
         remove|-rm) lab_remove ;;
         drive)     drive_sync ;;
         autostart) lab_autostart "${2:-status}" ;;
         log)       lab_log "${2:-status}" ;;
         troubleshoot|-t) lab_troubleshoot ;;
         help|-h|"") lab_help ;;
-        *) echo "Nieznana komenda: $1" >&2; lab_help; return 1 ;;
+        *) echo "Unknown command: $1" >&2; lab_help; return 1 ;;
     esac
 }
 

@@ -24,6 +24,8 @@ SITES_FILE = USER / "Sites.yml"
 SESSIONS = USER / "Sessions"
 MANIFEST = APP / "Manifest.py"
 UPDATE = MAINTENANCE / "Update.py"
+BACKUP = Path(os.environ.get("GERE_BACKUP_DIR") or "/Gere-Backup")
+BACKUP_KEY = USER / "Backup.key"
 
 DRIVE = ROOT.parent / "Gere-Drive"
 if not (DRIVE / ".git").is_dir():
