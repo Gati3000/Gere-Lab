@@ -101,7 +101,7 @@ lab_start() {
     echo $! > "$PID_FILE"
     sleep 1
     if is_running; then
-        echo "Uruchomiono Gere-Lab (PID $(cat "$PID_FILE"))."
+        echo "Gere-Lab started (PID $(cat "$PID_FILE"))."
         echo "Go to $(lab_url)"
     else
         rm -f "$PID_FILE"
@@ -112,7 +112,7 @@ lab_start() {
 
 lab_stop() {
     if ! is_running; then
-        echo "Gere-Lab nie jest uruchomiony."
+        echo "Gere-Lab is not running."
         rm -f "$PID_FILE"
         return 0
     fi
@@ -125,9 +125,9 @@ lab_stop() {
     done
     if kill -0 "$pid" 2>/dev/null; then
         kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
-        echo "Wymuszono zatrzymanie (PID $pid)."
+        echo "Forced stop (PID $pid)."
     else
-        echo "Zatrzymano Gere-Lab."
+        echo "Gere-Lab stopped."
     fi
     rm -f "$PID_FILE"
 }
@@ -137,7 +137,7 @@ drive_sync() {
     value="$(manifest_get DRIVE_URL)" && [[ -n "$value" ]] && DRIVE_URL="$value"
     value="$(manifest_get DRIVE_BRANCH)" && [[ -n "$value" ]] && DRIVE_BRANCH="$value"
     if [[ ! -d "$DRIVE_DIR/.git" ]]; then
-        echo "Gere-Drive: nie jest pobrane (uruchom: Lab setup), pomijam."
+        echo "Gere-Drive: not installed (run: Lab setup), skipping."
         return 0
     fi
     git -C "$DRIVE_DIR" fetch origin "$DRIVE_BRANCH" || {
@@ -155,7 +155,7 @@ drive_sync() {
         return 1
     fi
     git -C "$DRIVE_DIR" pull --ff-only origin "$DRIVE_BRANCH" || return 1
-    echo "Gere-Drive: aktualne ($(git -C "$DRIVE_DIR" rev-parse --short HEAD))."
+    echo "Gere-Drive: up to date ($(git -C "$DRIVE_DIR" rev-parse --short HEAD))."
 }
 
 lab_branch() {
@@ -240,7 +240,7 @@ lab_update() {
     }
 
     if [[ -f "$UPDATE_PY" ]]; then
-        echo "Uruchamiam Update.py..."
+        echo "Running Update.py..."
         python3 "$UPDATE_PY" || {
             echo "Update.py finished with an error." >&2
             update_failed "$was_running" "Update.py"
@@ -250,7 +250,7 @@ lab_update() {
         echo "Warning: $UPDATE_PY not found, skipping the Manifest update."
     fi
 
-    echo "Zaktualizowano do $(git -C "$REPO_DIR" rev-parse --short HEAD) ($branch)."
+    echo "Updated to $(git -C "$REPO_DIR" rev-parse --short HEAD) ($branch)."
     if [[ $was_running -eq 1 ]]; then
         lab_start
         sleep 3
@@ -431,7 +431,7 @@ ps_run() {
 
 autostart_check() {
     is_wsl || { echo "Autostart works only in WSL." >&2; return 1; }
-    command -v powershell.exe >/dev/null 2>&1 || { echo "Brak powershell.exe w WSL." >&2; return 1; }
+    command -v powershell.exe >/dev/null 2>&1 || { echo "powershell.exe not found in WSL." >&2; return 1; }
 }
 
 autostart_on() {

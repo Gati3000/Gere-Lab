@@ -25,6 +25,7 @@ CODES = {
     "INQ-001": "Message file cannot be read",
     "INQ-002": "Inquiries failed to start",
     "INQ-003": "Inquiries cycle failed",
+    "INQ-004": "Client profile was not created",
     "INV-001": "Invoice was not created",
 }
 

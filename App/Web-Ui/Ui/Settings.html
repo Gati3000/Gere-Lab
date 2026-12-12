@@ -97,7 +97,6 @@
         <div class="fields">
         <label><span data-i18n="invDirLabel"></span><input id="invDir" type="text" autocomplete="off" placeholder="Gere-Drive/Invoices"></label>
         </div>
-        <p id="invDirEff" hidden></p>
       </div>
       <h3 class="sectiontitle" data-i18n="svcTitle"></h3>
       <div class="block">
@@ -114,7 +113,6 @@
         <div class="fields">
         <label><span data-i18n="logsPath"></span><input id="logsDir" type="text" autocomplete="off" placeholder="User/Logs"></label>
         </div>
-        <p id="logsEff" hidden></p>
       </div>
       <h3 class="sectiontitle" data-i18n="repTitle"></h3>
       <div class="block">
@@ -174,11 +172,11 @@ function fill(data) {
   savedDays = Number(days) || 0;
   delayBox.value = ((data && data.invoices) || {}).delay_minutes ?? 5;
   invDirBox.value = ((data && data.invoices) || {}).dir ?? "";
-  document.getElementById("invDirEff").textContent = Common.t("invDirNow") + " " + (((data && data.invoices) || {}).effective || "");
+  invDirBox.placeholder = ((data && data.invoices) || {}).effective || invDirBox.placeholder;
   flareBox.value = ((data && data.services) || {}).flaresolverr_url ?? "";
   logsBox.value = ((data && data.logs) || {}).dir ?? "";
   autoBox.checked = ((data && data.jobs) || {}).autoupdate !== false;
-  document.getElementById("logsEff").textContent = Common.t("logsNow") + " " + (((data && data.logs) || {}).effective || "");
+  logsBox.placeholder = ((data && data.logs) || {}).effective || logsBox.placeholder;
   Object.entries(reportBoxes).forEach(([k, el]) => el.value = ((data && data.report) || {})[k] ?? "");
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
@@ -207,6 +205,7 @@ async function load() {
     const r = await fetch("/api/config", { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     fill(await r.json());
+    if (document.querySelector('[data-k="bridge.enabled"]').checked) document.querySelector('[data-test="bridge"]').click();
   } catch (e) { note.textContent = Common.t("loadFailed"); console.error("config load failed:", e); }
 }
 document.getElementById("saveBtn").onclick = async () => {

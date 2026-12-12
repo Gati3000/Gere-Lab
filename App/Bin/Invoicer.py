@@ -63,7 +63,7 @@ def run_once(conn):
             continue
         conn.execute("UPDATE inquiries SET status = 'invoiced', updated_at = ? WHERE id = ?", (now(), row["id"]))
         conn.commit()
-        log.info("Zapytanie %s: faktura %s", row["id"], invoice["id"])
+        log.info("Inquiry %s: invoice %s", row["id"], invoice["id"])
         done += 1
     return done
 
@@ -74,16 +74,16 @@ def run_loop():
         signal.signal(sig, lambda *_: stop.set())
     cfg = load_config()
     conn = open_db(cfg["db_path"])
-    log.info("Start Invoicer, interwał: %ss", cfg["interval_seconds"])
+    log.info("Start Invoicer, interval: %ss", cfg["interval_seconds"])
     while not stop.is_set():
         try:
             cfg = load_config()
             run_once(conn)
         except Exception:
-            log.exception("Błąd w obiegu, próbuję dalej")
+            log.exception("Error in loop, retrying")
         stop.wait(cfg["interval_seconds"])
     conn.close()
-    log.info("Zatrzymano")
+    log.info("Stopped")
 
 
 def main():

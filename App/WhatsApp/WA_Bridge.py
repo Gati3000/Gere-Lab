@@ -72,7 +72,7 @@ def store_event(event, cfg):
     if event.get("event") != "message":
         return 0
     if cfg["session"] and str(event.get("session") or "") != cfg["session"]:
-        log.debug("Inna sesja (%s), pomijam", event.get("session"))
+        log.debug("Other session (%s), skipping", event.get("session"))
         return 0
     msg = event.get("payload") or {}
     if not isinstance(msg, dict) or msg.get("fromMe"):
@@ -83,18 +83,18 @@ def store_event(event, cfg):
     sender = re.sub(r"\D", "", chat.split("@")[0])
     msg_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(msg.get("id") or ""))
     if not sender or not msg_id:
-        log.warning("Wiadomość bez nadawcy lub id, pomijam")
+        log.warning("Message without sender or id, skipping")
         return 0
     text = str(msg.get("body") or "").strip()
     if not text:
         kind = str(msg.get("type") or "")
         if not msg.get("hasMedia") and kind in ("", "chat"):
-            log.warning("Wiadomość %s nie ma tekstu, pomijam", msg_id)
+            log.warning("Message %s has no text, skipping", msg_id)
             return 0
         text = "[" + (kind or "media") + "]"
     saved = save_message(sender, msg_id, text, to_timestamp(msg.get("timestamp")), channel="bridge")
     if saved:
-        log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
+        log.info("Saved message from %s: %s", sender, msg_id)
     return saved
 
 
@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return load_config()
         except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
-            log.exception("Błąd konfiguracji odbiornika Bridge")
+            log.exception("Bridge receiver configuration error")
             return None
 
     def do_POST(self):
@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400)
         body = self.rfile.read(length)
         if not signature_ok(body, self.headers.get("X-Webhook-Hmac", ""), cfg["hmac_key"]):
-            log.warning("Zły podpis żądania, odrzucam")
+            log.warning("Bad request signature, rejecting")
             return self.reply(403)
         try:
             event = json.loads(body)
@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             store_event(event, cfg)
         except OSError:
-            log.exception("Nie udało się zapisać wiadomości")
+            log.exception("Could not save the message")
             return self.reply(500)
         self.reply(200)
 
@@ -154,14 +154,14 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config()
     if not cfg["hmac_key"]:
-        sys.exit("Brak w User/Web-Config.yml (whatsapp.bridge): hmac_key")
+        sys.exit("Missing in User/Web-Config.yml (whatsapp.bridge): hmac_key")
     server = ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown).start())
     log.info("Start. Webhook: http://%s:%s%s", cfg["host"], cfg["port"], cfg["path"])
     server.serve_forever()
     server.server_close()
-    log.info("Zatrzymano")
+    log.info("Stopped")
 
 
 if __name__ == "__main__":

@@ -27,10 +27,10 @@ def service_enabled(name):
 
 def start_webhook():
     if not service_enabled("cloud_api"):
-        print("WhatsApp Cloud API wyłączone w Settings, webhook nie startuje.", flush=True)
+        print("WhatsApp Cloud API is off in Settings, webhook not starting.", flush=True)
         return None
     if not WHATSAPP_BUSINESS.is_file():
-        print(f"Brak pliku webhooka: {WHATSAPP_BUSINESS}", flush=True)
+        print(f"Webhook file not found: {WHATSAPP_BUSINESS}", flush=True)
         return None
     proc = subprocess.Popen([sys.executable, str(WHATSAPP_BUSINESS)])
     print(f"WhatsApp webhook started (PID {proc.pid})", flush=True)
@@ -39,10 +39,10 @@ def start_webhook():
 
 def start_bridge():
     if not service_enabled("bridge"):
-        print("WhatsApp Bridge wyłączony w Settings, odbiornik nie startuje.", flush=True)
+        print("WhatsApp Bridge is off in Settings, receiver not starting.", flush=True)
         return None
     if not WA_BRIDGE.is_file():
-        print(f"Brak pliku odbiornika Bridge: {WA_BRIDGE}", flush=True)
+        print(f"Bridge receiver file not found: {WA_BRIDGE}", flush=True)
         return None
     proc = subprocess.Popen([sys.executable, str(WA_BRIDGE)])
     print(f"WhatsApp Bridge receiver started (PID {proc.pid})", flush=True)
@@ -66,7 +66,7 @@ def main():
     try:
         Migrate.run()
     except OSError as error:
-        print(f"Przenoszenie danych nie powiodlo sie: {error}", flush=True)
+        print(f"Data migration failed: {error}", flush=True)
 
     stop = threading.Event()
     restart_wa = threading.Event()
@@ -86,14 +86,14 @@ def main():
         inq = subprocess.Popen([sys.executable, str(INQUIRIES), "run"])
         print(f"Inquiries processor started (PID {inq.pid})", flush=True)
     else:
-        print(f"Brak pliku: {INQUIRIES}", flush=True)
+        print(f"File not found: {INQUIRIES}", flush=True)
 
     inv = None
     if INVOICER.is_file():
         inv = subprocess.Popen([sys.executable, str(INVOICER), "run"])
         print(f"Invoicer started (PID {inv.pid})", flush=True)
     else:
-        print(f"Brak pliku: {INVOICER}", flush=True)
+        print(f"File not found: {INVOICER}", flush=True)
 
     try:
         while not stop.is_set():
@@ -102,22 +102,22 @@ def main():
                 sys.exit(f"Web UI stopped unexpectedly (exit code {code})")
             if restart_wa.is_set():
                 restart_wa.clear()
-                print("Restart webhooka WhatsApp (zmiana ustawień).", flush=True)
+                print("Restarting WhatsApp webhook (settings changed).", flush=True)
                 stop_proc("WhatsApp webhook", wa)
                 wa = start_webhook()
                 stop_proc("WhatsApp Bridge", br)
                 br = start_bridge()
             if wa is not None and wa.poll() is not None:
-                print(f"WhatsApp webhook zakończył się (kod {wa.returncode}), Web UI działa dalej.", flush=True)
+                print(f"WhatsApp webhook exited (code {wa.returncode}), Web UI keeps running.", flush=True)
                 wa = None
             if br is not None and br.poll() is not None:
-                print(f"WhatsApp Bridge zakończył się (kod {br.returncode}), Web UI działa dalej.", flush=True)
+                print(f"WhatsApp Bridge exited (code {br.returncode}), Web UI keeps running.", flush=True)
                 br = None
             if inq is not None and inq.poll() is not None:
-                print(f"Inquiries processor zakończył się (kod {inq.returncode}), Web UI działa dalej.", flush=True)
+                print(f"Inquiries processor exited (code {inq.returncode}), Web UI keeps running.", flush=True)
                 inq = None
             if inv is not None and inv.poll() is not None:
-                print(f"Invoicer zakończył się (kod {inv.returncode}), Web UI działa dalej.", flush=True)
+                print(f"Invoicer exited (code {inv.returncode}), Web UI keeps running.", flush=True)
                 inv = None
             stop.wait(1)
     finally:

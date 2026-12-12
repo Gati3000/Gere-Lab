@@ -208,13 +208,13 @@ def decide(invoice_id, status, reason=""):
                     f"{invoice_id}\nRejected: {invoice['decided']}\nItems: {items}\nNote: {invoice['note']}\n\nReason:\n{invoice['reject_reason']}\n",
                     encoding="utf-8")
             except OSError as exc:
-                print(f"Notatka {invoice_id} nie powstała: {exc}", file=sys.stderr, flush=True)
+                print(f"Note {invoice_id} was not created: {exc}", file=sys.stderr, flush=True)
         if status == "approved":
             try:
                 import InvoicePdf
                 InvoicePdf.create(invoice, target.with_suffix(".pdf"))
             except Exception as exc:
-                print(f"PDF {invoice_id} nie powstał: {exc}", file=sys.stderr, flush=True)
+                print(f"PDF {invoice_id} was not created: {exc}", file=sys.stderr, flush=True)
         return invoice
 
 
@@ -242,7 +242,7 @@ def main():
     else:
         rows = list_invoices()
         if not rows:
-            print("Brak faktur.")
+            print("No invoices.")
         for i in rows:
             print(f"{i['id']}  {i['status']:<9}  {i['total']:>9} {i['currency']}  {i.get('client_name') or i.get('contact') or '-'}")
 

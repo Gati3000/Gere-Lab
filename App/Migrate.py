@@ -62,5 +62,5 @@ def run():
             if source.is_dir():
                 total += move_tree(source, active / name)
     if total:
-        print(f"Przeniesiono {total} plikow do {active}", flush=True)
+        print(f"Moved {total} files to {active}", flush=True)
     return total

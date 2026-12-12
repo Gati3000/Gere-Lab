@@ -213,5 +213,9 @@
  "invDirLabel": "Ścieżka",
  "invDirNow": "Używany:",
  "releaseUpdated": "Wykonano aktualizację",
- "releaseOk": "OK"
+ "releaseOk": "OK",
+  "reportEmpty": "Najpierw opisz, co się stało.",
+  "reportDone": "Błąd został zgłoszony",
+  "partLinks": "Najtańsze części",
+  "partLinksEmpty": "Tu pojawią się linki do części."
 }

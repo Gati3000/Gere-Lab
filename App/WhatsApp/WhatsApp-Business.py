@@ -83,16 +83,16 @@ def fetch_photos(msg, sender, msg_id, sent_ts, cfg):
         return [], []
     media_id, mime = found
     if not cfg["access_token"]:
-        log.warning("Brak access_token, zdjęcie %s nie zostanie pobrane", media_id)
+        log.warning("Missing access_token, image %s will not be downloaded", media_id)
         return [], [media_id]
     try:
         return [download_media(media_id, mime, cfg["access_token"], sender, msg_id, 1, sent_ts)], []
     except urllib.error.HTTPError as exc:
         if exc.code >= 500 or exc.code == 429:
             raise
-        log.warning("Nie udało się pobrać zdjęcia %s (HTTP %s)", media_id, exc.code)
+        log.warning("Could not download image %s (HTTP %s)", media_id, exc.code)
     except (ValueError, KeyError) as exc:
-        log.warning("Nie udało się pobrać zdjęcia %s: %s", media_id, exc)
+        log.warning("Could not download image %s: %s", media_id, exc)
     return [], [media_id]
 
 
@@ -142,7 +142,7 @@ def store_message(msg, cfg):
     sender = re.sub(r"\D", "", str(msg.get("from") or ""))
     msg_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(msg.get("id") or ""))
     if not sender or not msg_id:
-        log.warning("Wiadomość bez nadawcy lub id, pomijam")
+        log.warning("Message without sender or id, skipping")
         return 0
     text = str(message_text(msg)).strip()
     try:
@@ -153,12 +153,12 @@ def store_message(msg, cfg):
     if not text and not photos and not missing:
         kind = str(msg.get("type") or "unknown")
         if kind in ("reaction", "system"):
-            log.info("Wiadomość %s (typ %s) pomijam", msg_id, kind)
+            log.info("Message %s (type %s) skipped", msg_id, kind)
             return 0
         text = "[" + kind + "]"
     saved = save_message(sender, msg_id, text, sent_ts, photos, missing, "cloud_api")
     if saved:
-        log.info("Zapisano wiadomość od %s: %s", sender, msg_id)
+        log.info("Saved message from %s: %s", sender, msg_id)
     return saved
 
 
@@ -171,7 +171,7 @@ def save_messages(payload, cfg):
             value = change.get("value") or {}
             number_id = str((value.get("metadata") or {}).get("phone_number_id") or "")
             if cfg["phone_number_id"] and number_id and number_id != cfg["phone_number_id"]:
-                log.warning("Wiadomość dla innego numeru (%s), pomijam", number_id)
+                log.warning("Message for another number (%s), skipping", number_id)
                 continue
             for msg in value.get("messages") or []:
                 saved += store_message(msg, cfg)
@@ -195,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return load_config()
         except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError):
-            log.exception("Błąd konfiguracji webhooka")
+            log.exception("Webhook configuration error")
             return None
 
     def do_GET(self):
@@ -211,9 +211,9 @@ class Handler(BaseHTTPRequestHandler):
         challenge = query.get("hub.challenge", [""])[0]
         if mode == "subscribe" and cfg["verify_token"] and hmac.compare_digest(
                 token.encode(), cfg["verify_token"].encode()):
-            log.info("Weryfikacja webhooka przeszła")
+            log.info("Webhook verification passed")
             return self.reply(200, challenge.encode())
-        log.warning("Weryfikacja webhooka odrzucona")
+        log.warning("Webhook verification rejected")
         self.reply(403)
 
     def do_POST(self):
@@ -232,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400)
         body = self.rfile.read(length)
         if not signature_ok(body, self.headers.get("X-Hub-Signature-256", ""), cfg["app_secret"]):
-            log.warning("Zły podpis żądania, odrzucam")
+            log.warning("Bad request signature, rejecting")
             return self.reply(403)
         try:
             payload = json.loads(body)
@@ -243,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             save_messages(payload, cfg)
         except OSError:
-            log.exception("Nie udało się zapisać wiadomości lub pobrać zdjęcia")
+            log.exception("Could not save the message or download the image")
             return self.reply(500)
         self.reply(200)
 
@@ -253,14 +253,14 @@ def main():
     cfg = load_config()
     missing = [key for key in ("verify_token", "app_secret") if not cfg[key]]
     if missing:
-        sys.exit("Brak w User/Web-Config.yml (whatsapp.cloud_api): " + ", ".join(missing))
+        sys.exit("Missing in User/Web-Config.yml (whatsapp.cloud_api): " + ", ".join(missing))
     server = ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown).start())
     log.info("Start. Webhook: http://%s:%s%s", cfg["host"], cfg["port"], cfg["path"])
     server.serve_forever()
     server.server_close()
-    log.info("Zatrzymano")
+    log.info("Stopped")
 
 
 if __name__ == "__main__":

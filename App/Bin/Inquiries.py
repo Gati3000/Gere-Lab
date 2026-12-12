@@ -13,8 +13,10 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from WhatsApp.WA_Extractor import extract
+from Bin import Clients, Part_Links
 from Paths import DRIVE_MESSAGES
 from Messages import retention_days
+from Bin import Clients
 from Errors import message
 
 # V 0.4 Ready
@@ -99,7 +101,7 @@ def open_db(path):
     conn.executescript(SCHEMA)
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
     if "inquiry_id" not in columns:
-        sys.exit("Stara struktura bazy. Usuń Database/gere.db* i uruchom ponownie.")
+        sys.exit("Old database structure. Remove Database/gere.db* and start again.")
     for table in ("messages", "inquiries"):
         have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
         if "photos" not in have:
@@ -227,6 +229,51 @@ def review_list(limit=50):
     return out
 
 
+def parts_list(limit=30):
+    path = load_config()["db_path"]
+    if not path.exists():
+        return []
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT id, contact, vin, details, last_message_at FROM inquiries "
+            "ORDER BY last_message_at DESC, id DESC LIMIT 200").fetchall()
+    finally:
+        conn.close()
+    out = []
+    for row in rows:
+        try:
+            d = json.loads(row["details"] or "{}")
+        except ValueError:
+            continue
+        refs = []
+        for ref in d.get("references") or []:
+            try:
+                refs.append({"ref": Part_Links.clean(ref), "links": Part_Links.build(ref)})
+            except ValueError:
+                continue
+        if not refs:
+            continue
+        car = " ".join(str(x) for x in (d.get("brand"), d.get("model"), d.get("year")) if x)
+        out.append({"id": row["id"], "contact": row["contact"], "vin": row["vin"], "car": car,
+                    "refs": refs, "time": row["last_message_at"]})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def ensure_client(contact):
+    if not contact:
+        return
+    try:
+        Clients.create_client(contact)
+    except ValueError:
+        return
+    except OSError as exc:
+        log.warning(message("INQ-004", str(exc)))
+
+
 def run_once(cfg, conn):
     new = 0
     days = retention_days()
@@ -241,7 +288,7 @@ def run_once(cfg, conn):
             (source_id, contact, text, json.dumps(photos, ensure_ascii=False), received_at, now()))
         new += cur.rowcount
         if cur.rowcount:
-            log.info("Nowa wiadomość: %s", source_id)
+            log.info("New message: %s", source_id)
     if cutoff:
         conn.execute("DELETE FROM messages WHERE received_at < ?", (cutoff,))
         conn.execute("DELETE FROM inquiries WHERE last_message_at < ? AND status NOT IN ('accepted', 'invoiced')", (cutoff,))
@@ -252,12 +299,22 @@ def run_once(cfg, conn):
         "SELECT id, contact, text, received_at FROM messages WHERE inquiry_id IS NULL "
         "ORDER BY received_at, id").fetchall()
     touched = []
+    profiles = set()
     for m in pending:
+        if m["contact"] and m["contact"] not in profiles:
+            profiles.add(m["contact"])
+            try:
+                _, created = Clients.create_client(m["contact"])
+                if created:
+                    log.info("New client profile for %s", m["contact"])
+            except (ValueError, OSError) as exc:
+                log.warning("Could not create client profile for %s: %s", m["contact"], exc)
         inquiry_id = open_inquiry(conn, m["contact"], m["received_at"], cfg["conversation_window_minutes"], m["text"])
         if inquiry_id is None:
             inquiry_id = conn.execute(
                 "INSERT INTO inquiries (contact, last_message_at, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?)", (m["contact"], m["received_at"], now(), now())).lastrowid
+            ensure_client(m["contact"])
         conn.execute("UPDATE messages SET inquiry_id = ? WHERE id = ?", (inquiry_id, m["id"]))
         conn.execute("UPDATE inquiries SET last_message_at = MAX(last_message_at, ?) WHERE id = ?",
                      (m["received_at"], inquiry_id))
@@ -284,9 +341,9 @@ def run_once(cfg, conn):
              r["reason"], r["extractor_version"], json.dumps(photos, ensure_ascii=False), json.dumps(r, ensure_ascii=False),
              status, now(), inquiry_id))
         if r["needs_human"]:
-            log.info("Zapytanie %s wymaga Gere: %s", inquiry_id, r["reason"])
+            log.info("Inquiry %s needs Gere: %s", inquiry_id, REASON_KEYS.get(r["reason"], "reviewUnknown"))
         else:
-            log.info("Zapytanie %s: VIN %s", inquiry_id, r["vin"])
+            log.info("Inquiry %s: VIN %s", inquiry_id, r["vin"])
     conn.commit()
     return new, len(touched)
 
@@ -301,7 +358,7 @@ def run_loop():
     except Exception:
         log.exception(message("INQ-002"))
         raise SystemExit(1)
-    log.info("Start. Inbox: %s, interwał: %ss", cfg["inbox_dir"], cfg["interval_seconds"])
+    log.info("Start. Inbox: %s, interval: %ss", cfg["inbox_dir"], cfg["interval_seconds"])
     while not stop.is_set():
         try:
             cfg = load_config()
@@ -310,7 +367,7 @@ def run_loop():
             log.exception(message("INQ-003", "retrying"))
         stop.wait(cfg["interval_seconds"])
     conn.close()
-    log.info("Zatrzymano")
+    log.info("Stopped")
 
 
 def cmd_list(human_only, limit=50):
@@ -318,13 +375,13 @@ def cmd_list(human_only, limit=50):
     sql = "SELECT * FROM inquiries" + (" WHERE needs_human = 1" if human_only else "")
     rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     if not rows:
-        print("Brak zapytań.")
+        print("No inquiries.")
         return
-    print(f"{'id':>4}  {'kontakt':<12}  {'human':<5}  {'vin':<17}  {'powód':<34}  tekst")
+    print(f"{'id':>4}  {'contact':<12}  {'human':<5}  {'vin':<17}  {'reason':<34}  text")
     for r in rows:
         text = " ".join(r["request_text"].split())[:40]
         print(f"{r['id']:>4}  {(r['contact'] or '-')[:12]:<12}  "
-              f"{'TAK' if r['needs_human'] else 'nie':<5}  {(r['vin'] or '-'):<17}  "
+              f"{'yes' if r['needs_human'] else 'no':<5}  {(r['vin'] or '-'):<17}  "
               f"{(r['reason'] or '')[:34]:<34}  {text}")
 
 
@@ -346,7 +403,7 @@ def main():
         cfg = load_config()
         conn = open_db(cfg["db_path"])
         new, done = run_once(cfg, conn)
-        print(f"Nowe wiadomości: {new}, zaktualizowane zapytania: {done}")
+        print(f"New messages: {new}, updated inquiries: {done}")
     elif args.cmd == "list":
         cmd_list(args.human)
     elif args.cmd == "extract":

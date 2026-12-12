@@ -214,5 +214,8 @@
  "invDirLabel": "Ruta",
  "invDirNow": "En uso:",
  "releaseUpdated": "Actualización realizada",
- "releaseOk": "OK"
+ "releaseOk": "OK",
+  "reportDone": "El error se ha enviado",
+  "partLinks": "Piezas más baratas",
+  "partLinksEmpty": "Aquí aparecerán los enlaces a las piezas."
 }

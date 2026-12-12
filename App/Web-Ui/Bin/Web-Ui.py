@@ -263,7 +263,7 @@ def channel_status(cfg):
 
 
 UPDATE_ARGS = {"Main": ["update"], "Beta": ["update", "-b"]}
-UPDATE_STEPS = (("Sprawdzam", 10), ("Znaleziono zmiany", 30), ("Uruchamiam Update.py", 60), ("Zaktualizowano do", 85))
+UPDATE_STEPS = (("Sprawdzam", 10), ("Znaleziono zmiany", 30), ("Running Update.py", 60), ("Updated to", 85))
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -366,6 +366,14 @@ def logs_for_digest():
     return text
 
 
+def rejections_text():
+    lines = [f"{i.get('id', '')} | {i.get('decided', '')} | {i.get('reject_reason', '')}" for i in Invoices.list_invoices("rejected")[:50] if i.get("reject_reason")]
+    text = "\n".join(lines)
+    for pattern, repl in REPORT_MASK:
+        text = pattern.sub(repl, text)
+    return text
+
+
 def send_digest(rows):
     cfg = read_config(WEB_CONFIG).get("report") or {}
     to = cfg.get("to") or REPORT_TO
@@ -384,6 +392,9 @@ def send_digest(rows):
     msg["To"] = to
     msg.set_content(f"Zgłoszenia: {len(rows)}. Raport w załączniku: {name}")
     msg.add_attachment(body.encode("utf-8"), maintype="text", subtype="plain", filename=name)
+    rejected = rejections_text()
+    if rejected:
+        msg.add_attachment(rejected.encode("utf-8"), maintype="text", subtype="plain", filename="rejected_" + time.strftime("%d_%m_%Y") + ".txt")
     with smtplib.SMTP_SSL(cfg.get("smtp_host", "smtp.gmail.com"), int(cfg.get("smtp_port", 465)), timeout=30, context=ssl.create_default_context()) as s:
         s.login(sender, password)
         s.send_message(msg)
@@ -643,6 +654,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self.send_error(500, "Links read failed")
         if urllib.parse.urlparse(self.path).path == "/api/report":
             return self.send_json(200, {"text": report_text()})
+        if urllib.parse.urlparse(self.path).path == "/api/parts":
+            try:
+                return self.send_json(200, {"parts": Inquiries.parts_list()})
+            except (OSError, sqlite3.Error):
+                return self.send_error(500, "Parts read failed")
         if urllib.parse.urlparse(self.path).path == "/api/review":
             try:
                 return self.send_json(200, {"review": Inquiries.review_list()})

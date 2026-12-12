@@ -214,5 +214,8 @@
  "invDirLabel": "Path",
  "invDirNow": "In use:",
  "releaseUpdated": "Update installed",
- "releaseOk": "OK"
+ "releaseOk": "OK",
+  "reportDone": "The bug has been reported",
+  "partLinks": "Cheapest parts",
+  "partLinksEmpty": "Links to parts will appear here."
 }

@@ -62,6 +62,10 @@
     <div class="statusbar" id="status"></div>
     <div class="content" id="messages"></div>
   </section>
+  <section class="window">
+    <h2 data-i18n="partLinks"></h2>
+    <div class="content" id="partsList"><div class="empty" data-i18n="partLinksEmpty"></div></div>
+  </section>
   <div class="col">
   <section class="window">
     <h2><span data-i18n="review"></span><span id="revCount"></span></h2>
@@ -108,9 +112,14 @@
     <div class="content" style="flex:1;display:flex;flex-direction:column;gap:12px">
       <label style="display:flex;flex-direction:column;gap:6px;flex:1"><span data-i18n="reportDescLabel"></span><textarea id="reportDesc" style="flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font:inherit"></textarea></label>
       <p id="reportStatus" style="margin:0;color:var(--muted)"></p>
-      <div class="row" style="width:100%;justify-content:space-between"><button class="btn primary" id="reportSend" type="button" data-i18n="reportSend"></button><button class="btn" id="reportClose" type="button" data-i18n="reportClose"></button></div>
+      <div style="display:flex;width:100%;justify-content:space-between"><button class="btn primary" id="reportSend" type="button" data-i18n="reportSend"></button><button class="btn" id="reportClose" type="button" data-i18n="reportClose"></button></div>
     </div>
   </section>
+</div>
+<div class="modal-bg" id="reportDoneModal" style="z-index:60">
+  <div class="modal" style="text-align:center">
+    <h3 data-i18n="reportDone"></h3>
+  </div>
 </div>
 <script src="../Bin/Common.js"></script>
 <script>
@@ -120,6 +129,8 @@ let lastInvoices = "";
 let lastMessages = "";
 let REVIEW = [];
 let lastReview = "";
+let PARTS = [];
+let lastParts = "";
 let STATUS = null;
 let statusDown = false;
 let rejectId = null;
@@ -207,6 +218,39 @@ async function loadReview() {
   } catch (e) { console.error("review load failed:", e); $("revError").hidden = false; }
 }
 
+function renderParts() {
+  const box = $("partsList"); box.replaceChildren();
+  if (!PARTS.length) { box.append(el("div","empty",Common.t("partLinksEmpty"))); return; }
+  PARTS.forEach(p => {
+    const card = el("div","card"), dl = el("dl"), ref = el("div","ref");
+    ref.append(el("span","","#" + p.id), el("span","",localTime(p.time, true)));
+    dl.append(el("dt","",Common.t("reviewContact")), el("dd","",p.contact || "-"),
+              el("dt","",Common.t("reviewCar")), el("dd","",[p.car, p.vin].filter(Boolean).join(" · ") || "-"));
+    card.append(ref, dl);
+    p.refs.forEach(x => {
+      const row = el("div"); row.append(el("div","",x.ref));
+      x.links.forEach(l => {
+        const a = el("a","",l.name);
+        a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.style.cssText = "margin-right:10px;display:inline-block;margin-top:6px";
+        row.append(a);
+      });
+      card.append(row);
+    });
+    box.append(card);
+  });
+}
+
+async function loadParts() {
+  try {
+    const r = await fetch("/api/parts", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const next = (await r.json()).parts || [];
+    const sig = JSON.stringify(next);
+    if (sig !== lastParts) { lastParts = sig; PARTS = next; renderParts(); }
+  } catch (e) { console.error("parts load failed:", e); }
+}
+
 async function decide(id, action, reason) {
   try {
     const r = await fetch("/api/invoices/" + encodeURIComponent(id) + "/" + action, {
@@ -227,7 +271,7 @@ $("rejectSend").onclick = () => {
   if (id !== null) decide(id, "reject", reason);
 };
 
-document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderStatus(); renderRelease(); });
+document.addEventListener("uichange", () => { renderMessages(); renderInvoices(); renderReview(); renderParts(); renderStatus(); renderRelease(); });
 async function loadMessages() {
   try {
     const r = await fetch("/api/messages", { cache: "no-store" });
@@ -312,18 +356,20 @@ document.getElementById("reportSend").onclick = async () => {
   if (!desc) { status.textContent = Common.t("reportEmpty"); return; }
   status.textContent = Common.t("reportSending");
   const r = await fetch("/api/report/send", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({description: desc})});
-  if (r.ok) { document.getElementById("reportDesc").value = ""; status.textContent = ""; } else { status.textContent = Common.t(r.status === 429 ? "reportWait" : "reportFail"); }
+  if (r.ok) { document.getElementById("reportDesc").value = ""; status.textContent = ""; $("reportDoneModal").classList.add("open"); setTimeout(() => { $("reportDoneModal").classList.remove("open"); $("reportBox").style.display = "none"; }, 2000); } else { status.textContent = Common.t(r.status === 429 ? "reportWait" : "reportFail"); }
 };
 document.getElementById("reportBtn").onclick = () => { document.getElementById("reportStatus").textContent = ""; document.getElementById("reportBox").style.display = "flex"; };
 document.getElementById("reportClose").onclick = () => { document.getElementById("reportBox").style.display = "none"; };
 loadMessages();
 loadInvoices();
 loadReview();
+loadParts();
 loadStatus();
 loadRelease();
 setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
 setInterval(loadReview, 10000);
+setInterval(loadParts, 10000);
 setInterval(loadStatus, 10000);
 </script>
 <script>
