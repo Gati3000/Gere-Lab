@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gere Lab</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="Themes.css">
 <style>
 [hidden] { display:none !important; }
@@ -28,7 +29,18 @@
   <div class="tools">
     <div class="row">
       <button class="btn" id="themeBtn" type="button"></button>
-      <select id="langSel" aria-label="Language">
+      <div class="langbox" id="langBox">
+        <button class="btn langbtn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v2M3 5h10M11 5c-1 4-4 8-8 10M5.5 8.5c1.5 3 3.5 4.5 6 6.5M12 21l4.5-10 4.5 10M13.8 17h5.4"/></svg>
+          <span data-i18n="langLabel"></span>
+        </button>
+        <div class="langmenu" id="langMenu">
+          <button type="button" data-lang="pl">Polski</button>
+          <button type="button" data-lang="en">English</button>
+          <button type="button" data-lang="es">Español</button>
+        </div>
+      </div>
+      <select id="langSel" aria-label="Language" style="display:none">
         <option value="pl">Polski</option>
         <option value="en">English</option>
         <option value="es">Español</option>
@@ -313,6 +325,18 @@ setInterval(loadMessages, 10000);
 setInterval(loadInvoices, 10000);
 setInterval(loadReview, 10000);
 setInterval(loadStatus, 10000);
+</script>
+<script>
+(() => {
+  const box = document.getElementById("langBox"), btn = document.getElementById("langBtn");
+  const sel = document.getElementById("langSel"), items = [...box.querySelectorAll("[data-lang]")];
+  const open = on => { box.classList.toggle("open", on); btn.setAttribute("aria-expanded", on); };
+  btn.onclick = () => open(!box.classList.contains("open"));
+  items.forEach(i => i.onclick = () => { sel.value = i.dataset.lang; sel.onchange(); open(false); btn.focus(); });
+  document.addEventListener("click", e => { if (!box.contains(e.target)) open(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") open(false); });
+  document.addEventListener("uichange", () => items.forEach(i => i.classList.toggle("active", i.dataset.lang === document.documentElement.lang)));
+})();
 </script>
 </body>
 </html>

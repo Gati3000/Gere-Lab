@@ -4,6 +4,17 @@ const Common = (() => {
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let lang = get("lang", "pl"), theme = get("theme", "dark");
   const dict = {};
+  const native = window.fetch.bind(window);
+  let pending = 0, timer = null, ring = null;
+  function spin() {
+    if (!pending) { clearTimeout(timer); timer = null; if (ring) ring.hidden = true; return; }
+    if (timer) return;
+    timer = setTimeout(() => {
+      if (!ring) { ring = document.createElement("div"); ring.className = "spinner"; ring.setAttribute("role", "status"); document.body.appendChild(ring); }
+      ring.hidden = false;
+    }, 250);
+  }
+  window.fetch = (...args) => { pending++; spin(); return native(...args).finally(() => { pending--; spin(); }); };
   const t = k => (dict[lang] && dict[lang][k]) || (dict.en && dict.en[k]) || k;
   async function load(code) {
     if (dict[code]) return;

@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gere Lab - Settings</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="Themes.css">
 </head>
 <body>
@@ -96,7 +97,7 @@
         <div class="fields">
         <label><span data-i18n="invDirLabel"></span><input id="invDir" type="text" autocomplete="off" placeholder="Gere-Drive/Invoices"></label>
         </div>
-        <p id="invDirEff"></p>
+        <p id="invDirEff" hidden></p>
       </div>
       <h3 class="sectiontitle" data-i18n="svcTitle"></h3>
       <div class="block">
@@ -113,7 +114,16 @@
         <div class="fields">
         <label><span data-i18n="logsPath"></span><input id="logsDir" type="text" autocomplete="off" placeholder="User/Logs"></label>
         </div>
-        <p id="logsEff"></p>
+        <p id="logsEff" hidden></p>
+      </div>
+      <h3 class="sectiontitle" data-i18n="repTitle"></h3>
+      <div class="block">
+        <p data-i18n="repHint"></p>
+        <div class="fields">
+        <label><span data-i18n="repHost"></span><input id="smtpHost" type="text" autocomplete="off" placeholder="smtp.gmail.com"></label>
+        <label><span data-i18n="repPort"></span><input id="smtpPort" type="text" inputmode="numeric" autocomplete="off" placeholder="465"></label>
+        <label><span data-i18n="repHour"></span><input id="reportHour" type="text" inputmode="numeric" autocomplete="off" placeholder="7"></label>
+        </div>
       </div>
       <h3 class="sectiontitle" data-i18n="jobsTitle"></h3>
       <div class="block">
@@ -155,6 +165,7 @@ const flareBox = document.getElementById("flareUrl");
 const logsBox = document.getElementById("logsDir");
 const autoBox = document.getElementById("updAuto");
 const restartModal = document.getElementById("restartModal");
+const reportBoxes = { smtp_host: document.getElementById("smtpHost"), smtp_port: document.getElementById("smtpPort"), hour: document.getElementById("reportHour") };
 let savedDays = 0;
 function fill(data) {
   const wa = (data && data.whatsapp) || {};
@@ -168,10 +179,12 @@ function fill(data) {
   logsBox.value = ((data && data.logs) || {}).dir ?? "";
   autoBox.checked = ((data && data.jobs) || {}).autoupdate !== false;
   document.getElementById("logsEff").textContent = Common.t("logsNow") + " " + (((data && data.logs) || {}).effective || "");
+  Object.entries(reportBoxes).forEach(([k, el]) => el.value = ((data && data.report) || {})[k] ?? "");
   fields.forEach(el => {
     const [s, k] = split(el), v = (wa[s] || {})[k];
     if (el.type === "checkbox") el.checked = v === true;
     else el.value = v ?? "";
+    if (el.oninput) el.oninput();
   });
 }
 function collect() {
@@ -180,8 +193,15 @@ function collect() {
     const [s, k] = split(el);
     (out[s] = out[s] || {})[k] = el.type === "checkbox" ? el.checked : el.value.trim();
   });
-  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim(), dir: invDirBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() }, jobs: { autoupdate: autoBox.checked } };
+  return { whatsapp: out, messages: { retention_days: retentionBox.value.trim() }, invoices: { delay_minutes: delayBox.value.trim(), dir: invDirBox.value.trim() }, services: { flaresolverr_url: flareBox.value.trim() }, logs: { dir: logsBox.value.trim() }, jobs: { autoupdate: autoBox.checked }, report: Object.fromEntries(Object.entries(reportBoxes).map(([k, el]) => [k, el.value.trim()])) };
 }
+fields.filter(el => el.dataset.k.endsWith(".path")).forEach(el => {
+  const warn = document.createElement("span");
+  warn.dataset.i18n = "waPathBad";
+  warn.hidden = true;
+  el.after(warn);
+  el.oninput = () => { warn.hidden = !el.value.trim() || /^\/\S*$/.test(el.value.trim()); };
+});
 async function load() {
   try {
     const r = await fetch("/api/config", { cache: "no-store" });

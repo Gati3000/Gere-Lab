@@ -2,11 +2,7 @@ Database/
 __pycache__/
 *.pyc
 .env
-Database/
-__pycache__/
-*.pyc
 *.bak
-.env
 *.swp
 .venv/
 User/

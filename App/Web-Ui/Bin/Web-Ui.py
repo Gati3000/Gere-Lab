@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from Paths import WEB_UI_UI, WEB_UI_BIN, LANGUAGE, WEB_CONFIG, INDEXES, BIN, WEB_HOST, WEB_PORT, ROOT, MAINTENANCE, VERIFY, VENV, logs_dir, invoices_dir
 from Messages import prune, read_messages, retention_days
 from Releases import RELEASES
+from Errors import message as error_message
 sys.path.insert(0, str(BIN))
 import Invoices
 import Inquiries
@@ -158,6 +159,15 @@ def bridge_check(values):
     return "waTestStopped"
 
 
+def bridge_restart(base, session, headers):
+    req = urllib.request.Request(base + "/api/sessions/" + session + "/restart", headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=TEST_TIMEOUT):
+            pass
+    except (urllib.error.URLError, OSError, ValueError):
+        pass
+
+
 def bridge_qr(values):
     base = str(values.get("url") or "").strip().rstrip("/")
     if urllib.parse.urlparse(base).scheme not in ("http", "https"):
@@ -166,6 +176,8 @@ def bridge_qr(values):
     headers = {"Accept": "application/json"}
     if values.get("api_key"):
         headers["X-Api-Key"] = str(values["api_key"])
+    if bridge_check(values) == "waTestStopped":
+        bridge_restart(base, session, headers)
     req = urllib.request.Request(base + "/api/" + session + "/auth/qr", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=TEST_TIMEOUT) as r:
@@ -275,6 +287,18 @@ def logs_view(cfg):
     return {"dir": raw, "effective": str(logs_dir(raw))}
 
 
+def report_view(cfg):
+    saved = section(cfg, "report")
+    return {name: str(saved.get(name, "")) for name in ("smtp_host", "smtp_port", "hour")}
+
+
+def report_hour():
+    try:
+        return int(section(read_config(), "report").get("hour", REPORT_HOUR))
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return REPORT_HOUR
+
+
 def lab_python():
     python = VENV / "bin" / "python"
     return str(python) if python.exists() else sys.executable
@@ -373,7 +397,7 @@ def report_loop():
             state = {}
         now = time.localtime()
         today = time.strftime("%Y-%m-%d", now)
-        if now.tm_hour >= REPORT_HOUR and state.get("sent") != today:
+        if now.tm_hour >= report_hour() and state.get("sent") != today:
             try:
                 rows = queue_rows()
                 if rows:
@@ -538,6 +562,23 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_error(404, "Not found")
         return None
 
+    def send_error(self, code, message=None, explain=None):
+        if code != 404 or self.command != "GET" or self.path.startswith("/api/"):
+            return super().send_error(code, message, explain)
+        body = (
+            "<!DOCTYPE html><html><head><meta charset='utf-8'><title>404</title>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            "<link rel='stylesheet' href='/Ui/Themes.css'></head><body>"
+            "<div class='window' style='margin:12vh auto;max-width:420px;padding:24px;gap:14px'>"
+            "<h2 style='padding:0;background:none;border:0'>" + error_message("WEB-005") + "</h2>"
+            "<div><a class='btn primary' href='/Ui/Home.html'>Home</a></div></div></body></html>"
+        ).encode("utf-8")
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def send_json(self, code, data):
         body = json.dumps(data).encode("utf-8")
         self.send_response(code)
@@ -547,6 +588,10 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if urllib.parse.urlparse(self.path).path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
         if self.path in ("/", ""):
             self.send_response(302)
             self.send_header("Location", "/Ui/Home.html")
@@ -555,7 +600,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if urllib.parse.urlparse(self.path).path == "/api/config":
             try:
                 cfg = read_config()
-                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}})
+                return self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "report": report_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}})
             except (OSError, yaml.YAMLError):
                 return self.send_error(500, "Config read failed")
         if urllib.parse.urlparse(self.path).path == "/api/status":
@@ -676,6 +721,25 @@ class H(http.server.SimpleHTTPRequestHandler):
             jobs = data.get("jobs")
             if isinstance(jobs, dict) and isinstance(jobs.get("autoupdate"), bool):
                 cfg["jobs"] = {**section(cfg, "jobs"), "autoupdate": jobs["autoupdate"]}
+            report = data.get("report")
+            if isinstance(report, dict):
+                saved = dict(section(cfg, "report"))
+                for name, low, high in (("smtp_host", None, None), ("smtp_port", 1, 65535), ("hour", 0, 23)):
+                    if name not in report:
+                        continue
+                    value = str(report[name]).strip()
+                    if not value:
+                        saved.pop(name, None)
+                        continue
+                    if low is None:
+                        if len(value) > 200 or " " in value:
+                            raise ValueError(name)
+                        saved[name] = value
+                    else:
+                        if not low <= int(value) <= high:
+                            raise ValueError(name)
+                        saved[name] = int(value)
+                cfg["report"] = saved
             services = data.get("services")
             if isinstance(services, dict) and "flaresolverr_url" in services:
                 url = str(services["flaresolverr_url"]).strip()
@@ -692,7 +756,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         except OSError:
             return self.send_error(500, "Config write failed")
         removed = prune(retention_days(cfg))
-        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
+        self.send_json(200, {"whatsapp": whatsapp_view(cfg), "messages": {"retention_days": retention_days(cfg), "removed": len(removed)}, "invoices": invoices_view(cfg), "services": services_view(cfg), "logs": logs_view(cfg), "report": report_view(cfg), "jobs": {"autoupdate": auto_update_on(cfg)}, "restart": restart, "missing": whatsapp_missing(cfg)})
 
     def send_report_mail(self, data):
         desc = str(data.get("description") or "").strip()

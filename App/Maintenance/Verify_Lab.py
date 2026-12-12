@@ -293,7 +293,7 @@ def check_message_dirs():
 
 def check_exposure():
     if WEB_HOST not in ("127.0.0.1", "localhost"):
-        add("WARN", f"WEB-002: Panel listens on {WEB_HOST} and has no login yet (BUG-01)", "set GERE_HOST=127.0.0.1 if the panel should be local only")
+        add("WARN", f"WEB-002: Panel listens on {WEB_HOST} and is reachable from the whole network", "set GERE_HOST=127.0.0.1 to limit the panel to this machine")
 
 
 def free_port():

@@ -83,18 +83,18 @@ lab_log() {
         on) mkdir -p "$USER_DIR"; rm -f "$LOG_OFF_FILE"; echo "Log saving is on" ;;
         off) mkdir -p "$USER_DIR"; touch "$LOG_OFF_FILE"; echo "Log saving is off" ;;
         status) if log_enabled; then echo "Log saving is on"; else echo "Log saving is off"; fi ;;
-        *) echo "Użycie: Lab log on|off|status" >&2; return 1 ;;
+        *) echo "Usage: Lab log on|off|status" >&2; return 1 ;;
     esac
 }
 
 lab_start() {
     if is_running; then
-        echo "Gere-Lab już działa (PID $(cat "$PID_FILE"))."
+        echo "Gere-Lab is already running (PID $(cat "$PID_FILE"))."
         echo "Go to $(lab_url)"
         return 0
     fi
     if [[ ! -f "$MAIN_PY" ]]; then
-        echo "Błąd: nie znaleziono $MAIN_PY" >&2
+        echo "Error: $MAIN_PY not found" >&2
         return 1
     fi
     setsid nohup "$(venv_python)" "$MAIN_PY" >> "$(log_target)" 2>&1 &
@@ -105,7 +105,7 @@ lab_start() {
         echo "Go to $(lab_url)"
     else
         rm -f "$PID_FILE"
-        echo "Program zakończył się zaraz po starcie. Log: $LOG_FILE" >&2
+        echo "The program exited right after start. Log: $LOG_FILE" >&2
         return 1
     fi
 }
@@ -141,17 +141,17 @@ drive_sync() {
         return 0
     fi
     git -C "$DRIVE_DIR" fetch origin "$DRIVE_BRANCH" || {
-        echo "Gere-Drive: nie udało się pobrać origin/$DRIVE_BRANCH." >&2
+        echo "Gere-Drive: could not fetch origin/$DRIVE_BRANCH." >&2
         return 1
     }
     local cur
     cur="$(git -C "$DRIVE_DIR" rev-parse --abbrev-ref HEAD)"
     if [[ "$cur" != "$DRIVE_BRANCH" ]]; then
-        echo "Gere-Drive: jesteś na gałęzi $cur, pomijam." >&2
+        echo "Gere-Drive: you are on branch $cur, skipping." >&2
         return 1
     fi
     if ! git -C "$DRIVE_DIR" diff --quiet HEAD --; then
-        echo "Gere-Drive: są niezacommitowane zmiany w śledzonych plikach, pomijam pull." >&2
+        echo "Gere-Drive: there are uncommitted changes in tracked files, skipping pull." >&2
         return 1
     fi
     git -C "$DRIVE_DIR" pull --ff-only origin "$DRIVE_BRANCH" || return 1
@@ -160,14 +160,14 @@ drive_sync() {
 
 lab_branch() {
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        echo "Błąd: $REPO_DIR nie jest repozytorium git." >&2
+        echo "Error: $REPO_DIR is not a git repository." >&2
         return 1
     fi
     local cur kind="inna"
     cur="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)"
     [[ "$cur" == "$MAIN_BRANCH" ]] && kind="stabilna"
     [[ "$cur" == "$BETA_BRANCH" ]] && kind="testowa"
-    echo "Gałąź: $cur ($kind), wersja $(git -C "$REPO_DIR" rev-parse --short HEAD)."
+    echo "Branch: $cur ($kind), version $(git -C "$REPO_DIR" rev-parse --short HEAD)."
 }
 
 update_failed() {
@@ -177,7 +177,7 @@ update_failed() {
     if [[ -t 0 ]]; then
         ask_yes_no "Start Gere-Lab anyway? y/n " || return 0
     else
-        echo "Brak terminala, uruchamiam Gere-Lab mimo błędu." >&2
+        echo "No terminal, starting Gere-Lab despite the error." >&2
     fi
     lab_start
 }
@@ -188,19 +188,19 @@ lab_update() {
         "")  ;;
         -m)  branch="$MAIN_BRANCH" ;;
         -b)  branch="$BETA_BRANCH" ;;
-        *)   echo "Nieznana opcja: $1 (użyj -m dla $MAIN_BRANCH albo -b dla $BETA_BRANCH)." >&2; return 1 ;;
+        *)   echo "Unknown option: $1 (use -m for $MAIN_BRANCH or -b for $BETA_BRANCH)." >&2; return 1 ;;
     esac
 
     drive_sync || echo "DRV-002: Gere-Drive was not updated." >&2
 
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        echo "Błąd: $REPO_DIR nie jest repozytorium git." >&2
+        echo "Error: $REPO_DIR is not a git repository." >&2
         return 1
     fi
 
-    echo "Sprawdzam gałąź $branch..."
+    echo "Checking branch $branch..."
     git -C "$REPO_DIR" fetch origin "$branch" || {
-        echo "Błąd: nie udało się pobrać z origin/$branch." >&2
+        echo "Error: could not fetch from origin/$branch." >&2
         return 1
     }
 
@@ -210,16 +210,16 @@ lab_update() {
     local_sha="$(git -C "$REPO_DIR" rev-parse "refs/heads/$branch" 2>/dev/null || true)"
 
     if [[ "$current" == "$branch" && "$local_sha" == "$remote_sha" ]]; then
-        echo "Brak zmian. Masz najnowszą wersję ($branch)."
+        echo "No changes. You have the latest version ($branch)."
         return 0
     fi
 
     if ! git -C "$REPO_DIR" diff --quiet HEAD --; then
-        echo "Masz niezacommitowane zmiany. Zrób commit lub 'git stash' i spróbuj ponownie." >&2
+        echo "You have uncommitted changes. Commit or run 'git stash' and try again." >&2
         return 1
     fi
 
-    echo "Znaleziono zmiany. Aktualizuję..."
+    echo "Changes found. Updating..."
     local was_running=0
     if is_running; then
         was_running=1
@@ -230,11 +230,11 @@ lab_update() {
         git -C "$REPO_DIR" checkout "$branch" || { update_failed "$was_running" "checkout"; return 1; }
     fi
     git -C "$REPO_DIR" pull --ff-only origin "$branch" || {
-        echo "Pull nie przeszedł, ponawiam za 5 s..." >&2
+        echo "Pull failed, retrying in 5 s..." >&2
         sleep 5
         git -C "$REPO_DIR" pull --ff-only origin "$branch"
     } || {
-        echo "Błąd: pull nie przeszedł (historia się rozjechała?)." >&2
+        echo "Error: pull failed (history diverged?)." >&2
         update_failed "$was_running" "pull"
         return 1
     }
@@ -242,12 +242,12 @@ lab_update() {
     if [[ -f "$UPDATE_PY" ]]; then
         echo "Uruchamiam Update.py..."
         python3 "$UPDATE_PY" || {
-            echo "Update.py zakończył się błędem." >&2
+            echo "Update.py finished with an error." >&2
             update_failed "$was_running" "Update.py"
             return 1
         }
     else
-        echo "Uwaga: brak $UPDATE_PY, pomijam aktualizację z Manifestu."
+        echo "Warning: $UPDATE_PY not found, skipping the Manifest update."
     fi
 
     echo "Zaktualizowano do $(git -C "$REPO_DIR" rev-parse --short HEAD) ($branch)."
@@ -401,11 +401,11 @@ lab_remove() {
 first_run() {
     [[ -f "$SETUP_MARK" ]] && return 0
     if [[ ! -t 0 ]]; then
-        echo "Pierwsze uruchomienie wymaga terminala, pomijam (uruchom ręcznie: Lab setup)." >&2
+        echo "First run needs a terminal, skipping (run manually: Lab setup)." >&2
         return 0
     fi
     python3 "$SETUP_SH" || {
-        echo "Konfiguracja nie została ukończona. Spróbuj: Lab setup" >&2
+        echo "Setup was not completed. Try: Lab setup" >&2
         return 1
     }
 }
@@ -430,7 +430,7 @@ ps_run() {
 }
 
 autostart_check() {
-    is_wsl || { echo "Autostart działa tylko w WSL." >&2; return 1; }
+    is_wsl || { echo "Autostart works only in WSL." >&2; return 1; }
     command -v powershell.exe >/dev/null 2>&1 || { echo "Brak powershell.exe w WSL." >&2; return 1; }
 }
 
@@ -445,22 +445,22 @@ autostart_on() {
 Register-ScheduledTask -TaskName 'GereLab' -Action \$Action -Trigger \$Trigger -Settings \$Settings -Force | Out-Null
 PS
 )"
-    ps_run "$Script" || { echo "Nie udało się utworzyć zadania w Harmonogramie Windows." >&2; return 1; }
-    echo "Autostart włączony: Gere-Lab startuje po zalogowaniu do Windowsa."
+    ps_run "$Script" || { echo "Could not create the task in Windows Task Scheduler." >&2; return 1; }
+    echo "Autostart enabled: Gere-Lab starts after Windows login."
 }
 
 autostart_off() {
     autostart_check || return 1
     ps_run "Unregister-ScheduledTask -TaskName 'GereLab' -Confirm:\$false -ErrorAction SilentlyContinue" || true
-    echo "Autostart wyłączony."
+    echo "Autostart disabled."
 }
 
 autostart_state() {
     autostart_check || return 1
     if ps_run "if (Get-ScheduledTask -TaskName 'GereLab' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >/dev/null; then
-        echo "Autostart: włączony."
+        echo "Autostart: enabled."
     else
-        echo "Autostart: wyłączony."
+        echo "Autostart: disabled."
         return 1
     fi
 }
@@ -470,7 +470,7 @@ lab_autostart() {
         on)     autostart_on ;;
         off)    autostart_off ;;
         status) autostart_state ;;
-        *)      echo "Użycie: Lab autostart on|off|status" >&2; return 1 ;;
+        *)      echo "Usage: Lab autostart on|off|status" >&2; return 1 ;;
     esac
 }
 
@@ -496,23 +496,23 @@ lab_troubleshoot() {
 
 lab_help() {
     cat << HELP
-Użycie: Lab <komenda>
+Usage: Lab <command>
 
-  start, -up      uruchom Main.py
-  stop,  -s       zatrzymaj program
-  restart         zatrzymaj i uruchom ponownie
-  update          sprawdź gałąź $MAIN_BRANCH (stabilna), pobierz zmiany i uruchom Update.py
-  update -m       to samo, także wraca z gałęzi $BETA_BRANCH na $MAIN_BRANCH
-  update -b       to samo dla gałęzi $BETA_BRANCH (testowa)
-  branch          pokaż aktualną gałąź i wersję
-  verify          sprawdź instalację i działanie (--quick: szybki test)
-  remove, -rm     usuń Gere-Lab (root: hasło, bez roota: potwierdzenie słowem)
-  setup           konfiguracja startowa (powitanie, pakiety, Gere-Drive, prompt)
-  drive           zaktualizuj Gere-Drive (jeśli pobrane)
-  autostart       on|off|status: start z Windowsem (tylko WSL)
-  log             on|off|status: zapis lab.log (off wyłącza)
+  start, -up      start Main.py
+  stop,  -s       stop the program
+  restart         stop and start again
+  update          check branch $MAIN_BRANCH (stable), pull changes and run Update.py
+  update -m       same, also switches back from $BETA_BRANCH to $MAIN_BRANCH
+  update -b       same for branch $BETA_BRANCH (testing)
+  branch          show current branch and version
+  verify          check installation and operation (--quick: fast test)
+  remove, -rm     remove Gere-Lab (root: password, non-root: confirm with a word)
+  setup           first-time setup (welcome, packages, Gere-Drive, prompt)
+  drive           update Gere-Drive (if downloaded)
+  autostart       on|off|status: start with Windows (WSL only)
+  log             on|off|status: write lab.log (off disables)
   troubleshoot, -t  branch, last Verify problems and error codes from lab.log
-  help,  -h       ta pomoc
+  help,  -h       this help
 HELP
 }
 

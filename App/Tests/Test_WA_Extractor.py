@@ -42,6 +42,31 @@ class TestWAExtractor(unittest.TestCase):
         r = extract(BMW)
         self.assertTrue(r["needs_human"])
 
+    def test_words_do_not_make_second_vin(self):
+        r = extract("Necesito pastillas de freno delanteras y los discos para un BMW M3 E46 del 2002. El bastidor es " + BMW + ". Gracias!")
+        self.assertEqual(r["vin"], BMW)
+        self.assertIsNone(r["reason"])
+        self.assertEqual((r["brand"], r["model"], r["year"]), ("BMW", "M3 E46", 2002))
+        self.assertEqual({p["name"] for p in r["parts"]}, {"brake pads", "brake disc"})
+
+    def test_spaced_vins_still_work(self):
+        self.assertEqual(extract("bastidor WBS BL9 204 0JR 01506 pastillas")["vin"], BMW)
+        self.assertIsNotNone(extract("VIN: WVW-ZZZ-3CZ-9E-123456 pastillas de freno")["vin"])
+
+    def test_discos_alone(self):
+        r = extract("Pastillas y discos delanteros BMW E46 2002, bastidor " + BMW)
+        self.assertEqual({p["name"] for p in r["parts"]}, {"brake pads", "brake disc"})
+        r = extract("BMW M3 E46 del 2002 sin bastidor, necesito discos")
+        self.assertEqual([p["name"] for p in r["parts"]], ["brake disc"])
+
+    def test_greeting_with_vocative_removed(self):
+        r = extract("Buenos dias compañero, necesito discos freno delanteros BMW M3 E46 " + BMW)
+        self.assertTrue(r["request_text"].lower().startswith("necesito"))
+
+    def test_greeting_removed(self):
+        for text in ("Buenos dias compañero, necesito discos", "Hola que tal, necesito discos", "Buenas tardes amigo! necesito discos"):
+            self.assertEqual(extract(text)["request_text"], "necesito discos")
+
 
 if __name__ == "__main__":
     unittest.main()

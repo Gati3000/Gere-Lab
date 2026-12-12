@@ -5,7 +5,6 @@ RELEASES = {
                 "Kody błędów (WA, INQ, INV, WEB, LAB, UPD, DRV) w panelu i logach",
                 "Przycisk „Zgłoś błąd” i dzienny raport mailem",
                 "Komenda Lab -t pokazuje ostatnie błędy",
-                "Komenda Lab -t pokazuje ostatnie błędy",
                 "Lista „Do sprawdzenia” na Home dla niezrozumianych zapytań",
                 "Okno ze zmianami po aktualizacji i numer wersji w panelu",
             ]),

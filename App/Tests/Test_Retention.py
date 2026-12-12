@@ -6,6 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import Bin.Inquiries as Inq
+import Bin.Clients as Cli
 
 OLD = "2020-01-01T00:00:00"
 
@@ -37,6 +38,16 @@ class TestRetention(unittest.TestCase):
     def test_zero_means_never(self):
         left = run(0, ["new", "accepted", "invoiced", "rejected"])
         self.assertEqual(left, ["new", "accepted", "invoiced", "rejected"])
+
+    def test_keeps_client_profiles(self):
+        with tempfile.TemporaryDirectory() as d:
+            clients = Path(d) / "Clients"
+            with mock.patch.object(Cli, "DRIVE_CLIENTS", clients):
+                Cli.create_client("+34600000001", "Test")
+                ids = Cli.list_ids()
+                self.assertEqual(len(ids), 1)
+                run(1, ["new", "rejected"])
+                self.assertTrue((clients / ids[0] / "Client.yml").exists())
 
 
 if __name__ == "__main__":

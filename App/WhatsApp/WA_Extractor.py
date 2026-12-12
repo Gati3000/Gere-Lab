@@ -32,6 +32,13 @@ def _looks_like_vin(token):
     return sum(c.isdigit() for c in token) >= 4
 
 
+def _is_word(token):
+    if not token.isalpha():
+        return False
+    low = token.lower()
+    return low in _NOISE or any(rx.fullmatch(low) for _, rx, _ in _BRAND_RES) or any(rx.fullmatch(low) for rx in _VOCAB)
+
+
 def _spaced_vins(upper):
     """VIN-y zapisane w grupach ("WVW ZZZ 3CZ 9E 123456", "WVW-ZZZ-..."): 2-6 grup dających razem 17 znaków."""
     tokens = list(_ALNUM.finditer(upper))
@@ -49,7 +56,7 @@ def _spaced_vins(upper):
                 break
             j += 1
             joined += tokens[j].group()
-        if j > i and len(joined) == 17 and _looks_like_vin(joined):
+        if j > i and len(joined) == 17 and _looks_like_vin(joined) and not any(_is_word(t.group()) for t in tokens[i:j + 1]):
             found.append(joined)
             i = j + 1
         else:
@@ -59,7 +66,7 @@ def _spaced_vins(upper):
 
 _GREETING = re.compile(
     r"^(?:(?:cze[sś][cć]|dzie[nń]\s+dobry|dobry\s+wiecz[oó]r|witam(?:\s+serdecznie)?|hej|hello|hi|hey|hola|"
-    r"buenos\s+d[ií]as|buenas(?:\s+(?:tardes|noches|d[ií]as))?)(?![\w-])(?:\s-\s|[\s,.!:;])*)+",
+    r"buenos\s+d[ií]as|(?:muy\s+)?buenas(?:\s+(?:tardes|noches|d[ií]as))?|compa[nñ]ero|amigo|jefe|socio|hermano|qu[eé]\s+tal)(?![\w-])(?:\s-\s|[\s,.!:;])*)+",
     re.IGNORECASE,
 )
 
@@ -115,7 +122,7 @@ _PARTS = [
     ("sway bar", ["stabilizator", "barra estabilizadora", "sway bar", "stabilizer bar", "anti-roll"]),
     ("wheel bearing", ["lozysk", "rodamiento", "wheel bearing"]),
     ("wheel hub", ["piast", "buje$", "wheel hub", "hub assembly"]),
-    ("brake disc", ["tarcz\\w* hamulc", "tarcz", "disco de freno", "discos de freno", "brake rotor", "brake disc", "rotors?$"]),
+    ("brake disc", ["tarcz\\w* hamulc", "tarcz", "disco de freno", "discos de freno", "brake rotor", "brake disc", "rotors?$", "discos?$", "discs?$"]),
     ("brake pads", ["klock\\w* hamulc", "pastilla\\w* de freno", "klock", "pastilla", "brake pad", "pads?$"]),
     ("brake caliper", ["zacisk", "pinza", "caliper"]),
     ("brake hose", ["przewod\\w* hamulc", "waz\\w* hamulc", "latiguillo", "brake hose", "brake line"]),
@@ -591,7 +598,7 @@ def extract(text):
         "extractor_version": EXTRACTOR_VERSION,
     }
 
-    vins = [t for t in dict.fromkeys(_TOKEN_17.findall(upper) + _spaced_vins(upper)) if _looks_like_vin(t)]
+    vins = [t for t in dict.fromkeys(_TOKEN_17.findall(upper) or _spaced_vins(upper)) if _looks_like_vin(t)]
     result.update(_details(text, vins))
 
     if not vins:
